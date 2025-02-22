@@ -1,0 +1,207 @@
+// Package loads works out what bears on each voussoir of the ring, per metre width of the
+// barrel: the voussoir's own weight, the column of fill and road above it, and wheel
+// loads spread down through the fill.
+//
+// Loads act vertically, so for the thrust line only their size and their line of action
+// matter; the point given is where the line of action meets the voussoir.
+package loads
+
+import (
+	"errors"
+	"fmt"
+	"math"
+
+	"github.com/craftbyte-dev/springline/arch"
+)
+
+// ErrLoad is wrapped by every error from a load case that cannot be worked out.
+var ErrLoad = errors.New("load")
+
+// Load is a vertical force on one voussoir, in kN per metre width, acting down the line
+// x = X.
+type Load struct {
+	X, V float64
+}
+
+// Bridge is the ring with what lies above it.
+type Bridge struct {
+	Ring arch.Ring
+	// Voussoirs is how many pieces the ring is analysed in.
+	Voussoirs int
+	// FillAtCrown is the depth of fill and surfacing over the extrados at the crown, m.
+	FillAtCrown float64
+	// FillWeight of the fill, kN/m3.
+	FillWeight float64
+	// Surfacing thickness in m, part of FillAtCrown, and its unit weight in kN/m3.
+	Surfacing       float64
+	SurfacingWeight float64
+	// Dispersal is the angle from the vertical a wheel load spreads at through the fill.
+	Dispersal float64
+}
+
+// Check refuses a bridge whose loads cannot be worked out.
+func (b Bridge) Check() error {
+	switch {
+	case b.Voussoirs < 3:
+		return fmt.Errorf("%w: analyse the ring in three or more voussoirs, not %d", ErrLoad, b.Voussoirs)
+	case b.FillAtCrown < 0:
+		return fmt.Errorf("%w: the fill at the crown cannot be %g m deep", ErrLoad, b.FillAtCrown)
+	case b.Surfacing < 0 || b.Surfacing > b.FillAtCrown:
+		return fmt.Errorf("%w: the surfacing of %g m must lie within the %g m over the crown", ErrLoad, b.Surfacing, b.FillAtCrown)
+	case b.FillWeight < 0 || b.SurfacingWeight < 0:
+		return fmt.Errorf("%w: fill and surfacing cannot weigh less than nothing", ErrLoad)
+	case b.Dispersal < 0 || b.Dispersal >= 80:
+		return fmt.Errorf("%w: a dispersal of %g degrees from the vertical", ErrLoad, b.Dispersal)
+	}
+	return nil
+}
+
+// RoadLevel is the height of the road above the springing line.
+func (b Bridge) RoadLevel() float64 {
+	s := b.Ring.Shape
+	return s.Rise + b.Ring.Thickness + b.FillAtCrown
+}
+
+// Pieces are the voussoirs the ring is analysed in.
+func (b Bridge) Pieces() []arch.Voussoir { return b.Ring.Voussoirs(b.Voussoirs) }
+
+// backX is the span of the extrados of one voussoir along x.
+func (b Bridge) backX(v arch.Voussoir) (float64, float64) {
+	x0, x1 := v.Corners[3].X, v.Corners[2].X
+	if x0 > x1 {
+		x0, x1 = x1, x0
+	}
+	return x0, x1
+}
+
+// extradosHeight is the height of the ring's back above x, found along the voussoir.
+func (b Bridge) extradosHeight(v arch.Voussoir, x float64) float64 {
+	lo, hi := v.T0, v.T1
+	r := b.Ring
+	f := func(t float64) float64 { return r.Shape.Extrados(t, r.Thickness).X - x }
+	if f(lo) > f(hi) {
+		lo, hi = hi, lo
+	}
+	for i := 0; i < 60; i++ {
+		mid := (lo + hi) / 2
+		if f(mid) < 0 {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	return r.Shape.Extrados((lo+hi)/2, r.Thickness).Y
+}
+
+// Dead is each voussoir's own weight together with the fill and road above its back,
+// per metre width, acting through their common centre of gravity.
+func (b Bridge) Dead() ([]Load, error) {
+	if err := b.Check(); err != nil {
+		return nil, err
+	}
+	road := b.RoadLevel()
+	out := make([]Load, 0, b.Voussoirs)
+	for _, v := range b.Pieces() {
+		self := v.Area * b.Ring.UnitWeight
+		x0, x1 := b.backX(v)
+		const steps = 24
+		var fill, moment float64
+		for k := 0; k < steps; k++ {
+			x := x0 + (x1-x0)*(float64(k)+0.5)/steps
+			depth := math.Max(0, road-b.extradosHeight(v, x))
+			surf := math.Min(depth, b.Surfacing)
+			w := ((depth-surf)*b.FillWeight + surf*b.SurfacingWeight) * (x1 - x0) / steps
+			fill += w
+			moment += w * x
+		}
+		total := self + fill
+		x := v.Centroid.X
+		if total > 0 {
+			x = (self*v.Centroid.X + moment) / total
+		}
+		out = append(out, Load{X: x, V: total})
+	}
+	return out, nil
+}
+
+// Axle is a wheel line across the bridge: its position along the span and its load.
+type Axle struct {
+	X    float64 // m from the left springing
+	Load float64 // kN for the whole axle
+}
+
+// Contact is the length of road a tyre bears on, m.
+const Contact = 0.3
+
+// Live spreads the axles through the fill onto the voussoirs below them, per metre width
+// of a strip `effective` metres wide that is taken to carry the whole axle.
+func (b Bridge) Live(axles []Axle, effective float64) ([]Load, error) {
+	if err := b.Check(); err != nil {
+		return nil, err
+	}
+	if !(effective > 0) {
+		return nil, fmt.Errorf("%w: an effective width of %g m", ErrLoad, effective)
+	}
+	pieces := b.Pieces()
+	out := make([]Load, len(pieces))
+	for i, v := range pieces {
+		out[i].X = v.Centroid.X
+	}
+	road := b.RoadLevel()
+	spread := math.Tan(b.Dispersal * math.Pi / 180)
+	for _, a := range axles {
+		if a.X < 0 || a.X > b.Ring.Shape.Span {
+			return nil, fmt.Errorf("%w: an axle at %g m is off the span", ErrLoad, a.X)
+		}
+		// the depth of cover under the wheel decides how far the load spreads
+		mid := pieces[len(pieces)/2]
+		for _, v := range pieces {
+			if x0, x1 := b.backX(v); a.X >= x0 && a.X <= x1 {
+				mid = v
+				break
+			}
+		}
+		depth := math.Max(0, road-b.extradosHeight(mid, a.X))
+		half := Contact/2 + depth*spread
+		lo, hi := a.X-half, a.X+half
+		per := a.Load / effective / (hi - lo)
+		for i, v := range pieces {
+			x0, x1 := b.backX(v)
+			l, h := math.Max(lo, x0), math.Min(hi, x1)
+			if h <= l {
+				continue
+			}
+			w := per * (h - l)
+			// move the line of action to the middle of the share this voussoir takes
+			c := (l + h) / 2
+			if out[i].V+w > 0 {
+				out[i].X = (out[i].X*out[i].V + c*w) / (out[i].V + w)
+			}
+			out[i].V += w
+		}
+	}
+	return out, nil
+}
+
+// Add combines two sets of loads on the same voussoirs, the second scaled by `factor`.
+func Add(a, b []Load, factor float64) []Load {
+	out := make([]Load, len(a))
+	for i := range a {
+		v := a[i].V + factor*b[i].V
+		x := a[i].X
+		if v > 0 {
+			x = (a[i].X*a[i].V + factor*b[i].X*b[i].V) / v
+		}
+		out[i] = Load{X: x, V: v}
+	}
+	return out
+}
+
+// Total is the sum of the loads.
+func Total(ls []Load) float64 {
+	s := 0.0
+	for _, l := range ls {
+		s += l.V
+	}
+	return s
+}
