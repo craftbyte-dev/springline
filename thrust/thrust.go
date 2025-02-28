@@ -175,3 +175,54 @@ func (l Line) Deviation() float64 {
 	}
 	return worst
 }
+
+// Between finds the thrust line over part of the ring, from joint ia to joint ib, through
+// points a fraction across joints ia, ic and ib. The loads on voussoirs before joint ia
+// and after joint ib are carried by the ring outside and play no part. Its crossings are
+// those of joints ia to ib, and Left and Right are the vertical forces at its two ends.
+func (r Ring) Between(ia int, fa float64, ic int, fc float64, ib int, fb float64) (Line, error) {
+	if !(0 <= ia && ia < ic && ic < ib && ib < len(r.Joints)) || len(r.Joints) != len(r.Loads)+1 {
+		return Line{}, fmt.Errorf("%w: joints %d, %d and %d of %d are not in order", ErrThrust, ia, ic, ib, len(r.Joints))
+	}
+	a, c, b := r.Joints[ia].At(fa), r.Joints[ic].At(fc), r.Joints[ib].At(fb)
+	moment := func(k int, x float64) float64 {
+		m := 0.0
+		for _, l := range r.Loads[ia:k] {
+			m += l.V * (x - l.X)
+		}
+		return m
+	}
+	// the line through joint ic carries the loads ia to ic - 1; c is on that piece
+	m1, m2 := moment(ic, c.X), moment(ib, b.X)
+	d1, d2 := c.X-a.X, b.X-a.X
+	det := d1*(-m2) - d2*(-m1)
+	if math.Abs(det) < 1e-12 {
+		return Line{}, fmt.Errorf("%w: the three points do not fix a thrust line", ErrThrust)
+	}
+	r1, r2 := c.Y-a.Y, b.Y-a.Y
+	v := (r1*(-m2) - r2*(-m1)) / det
+	u := (d1*r2 - d2*r1) / det
+	if u <= 0 {
+		return Line{}, fmt.Errorf("%w: those points need the arch to pull, not push", ErrThrust)
+	}
+	h := 1 / u
+	line := Line{H: h, Left: v * h, Right: loads.Total(r.Loads[ia:ib]) - v*h}
+	line.Points = append(line.Points, a)
+	for k := ia; k < ib; k++ {
+		l := r.Loads[k]
+		line.Points = append(line.Points, geom.P(l.X, a.Y+v*(l.X-a.X)-u*moment(k, l.X)))
+	}
+	line.Points = append(line.Points, b)
+	// the polygon here starts at joint ia, so shift the index for each piece
+	shear := line.Left
+	part := Line{H: h, Points: line.Points}
+	for j := ia; j <= ib; j++ {
+		c := part.cross(j-ia, r.Joints[j], shear)
+		c.Joint = j
+		line.Crossings = append(line.Crossings, c)
+		if j < ib {
+			shear -= r.Loads[j].V
+		}
+	}
+	return line, nil
+}

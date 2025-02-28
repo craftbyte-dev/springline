@@ -128,3 +128,47 @@ func TestThrustLinesThatCannotBe(t *testing.T) {
 		t.Errorf("a line that misses a joint deviates %v", d)
 	}
 }
+
+func TestBetweenAgreesWithTheWholeRing(t *testing.T) {
+	r := parabolicRing(20, 4, 30, 40)
+	whole, err := r.Through(0.5, 0.5, 0.5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the same line, picked up at joints 0, 20 and 40 by their crossings
+	part, err := r.Between(0, 0.5, 20, whole.Crossings[20].Fraction, 40, 0.5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !near(part.H, whole.H, 1e-6) || len(part.Crossings) != 41 {
+		t.Errorf("H %v against %v", part.H, whole.H)
+	}
+	// a piece from joint 5 to 35 through the whole line's crossings is the same line
+	inner, err := r.Between(5, whole.Crossings[5].Fraction, 18, whole.Crossings[18].Fraction, 35, whole.Crossings[35].Fraction)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !near(inner.H, whole.H, 1e-6) {
+		t.Errorf("H over part of the ring %v against %v", inner.H, whole.H)
+	}
+	for _, c := range inner.Crossings {
+		if !near(c.Fraction, whole.Crossings[c.Joint].Fraction, 1e-6) {
+			t.Errorf("joint %d at %v, the whole line at %v", c.Joint, c.Fraction, whole.Crossings[c.Joint].Fraction)
+		}
+	}
+	if inner.Crossings[0].Joint != 5 || inner.Crossings[30].Joint != 35 {
+		t.Error("crossings are numbered by joint")
+	}
+}
+
+func TestBetweenRefuses(t *testing.T) {
+	r := parabolicRing(20, 4, 30, 40)
+	for _, js := range [][3]int{{5, 5, 10}, {10, 5, 20}, {0, 10, 41}, {-1, 2, 3}} {
+		if _, err := r.Between(js[0], 0.5, js[1], 0.5, js[2], 0.5); !errors.Is(err, thrust.ErrThrust) {
+			t.Errorf("%v: %v", js, err)
+		}
+	}
+	if _, err := r.Between(0, 0.5, 20, -30, 40, 0.5); !errors.Is(err, thrust.ErrThrust) {
+		t.Error("a line that would sag below its ends")
+	}
+}
