@@ -1,0 +1,116 @@
+package config_test
+
+import (
+	"errors"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/craftbyte-dev/springline/config"
+)
+
+const millLane = `{
+  "name": "Mill Lane Bridge",
+  "arch": {"shape": "segmental", "span": "8 m", "rise": "2 m"},
+  "ring": {"thickness": "450 mm", "width": "6 m", "masonry": "sandstone"},
+  "fill": {"depth": "500 mm", "material": "granular", "surfacing": "100 mm", "road": "asphalt"},
+  "analysis": {"voussoirs": 30}
+}`
+
+func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
+
+func TestReadingABridge(t *testing.T) {
+	b, err := config.Parse([]byte(millLane), "mill.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.Name != "Mill Lane Bridge" || b.Shape.Kind != "segmental" || !near(b.Shape.Span, 8) || !near(b.Shape.Rise, 2) {
+		t.Errorf("%+v", b)
+	}
+	l := b.Loads
+	if !near(l.Ring.Thickness, 0.45) || !near(l.Ring.Width, 6) || l.Ring.UnitWeight != 23 || l.Voussoirs != 30 {
+		t.Errorf("ring %+v", l.Ring)
+	}
+	if !near(l.FillAtCrown, 0.5) || l.FillWeight != 20 || !near(l.Surfacing, 0.1) || l.SurfacingWeight != 23 || !near(l.Dispersal, 26.6) {
+		t.Errorf("fill %+v", l)
+	}
+	if !near(b.EffectiveWidth, 2.3) {
+		t.Errorf("effective width %v", b.EffectiveWidth)
+	}
+}
+
+func TestDefaultsAndOtherShapes(t *testing.T) {
+	semi := `{"arch": {"shape": "semicircular", "span": "6 m"}, "ring": {"thickness": "0.5"}}`
+	b, err := config.Parse([]byte(semi), "s.json")
+	if err != nil || b.Shape.Kind != "semicircular" || b.Name != "arch" || b.Loads.Voussoirs != 24 || !near(b.EffectiveWidth, 1) {
+		t.Errorf("%+v %v", b, err)
+	}
+	for _, shape := range []string{"pointed", "elliptical", "parabolic", "catenary"} {
+		text := `{"arch": {"shape": "` + shape + `", "span": "6 m", "rise": "2 m"}, "ring": {"thickness": "0.5", "width": "4 m"}}`
+		if b, err := config.Parse([]byte(text), "x.json"); err != nil || b.Shape.Kind != shape {
+			t.Errorf("%s: %v", shape, err)
+		}
+	}
+	gothic := `{"arch": {"shape": "pointed", "span": "6 m", "radius": "4 m"}, "ring": {"thickness": "0.5"}}`
+	if b, err := config.Parse([]byte(gothic), "g.json"); err != nil || !near(b.Shape.Radius, 4) {
+		t.Errorf("gothic %v", err)
+	}
+}
+
+func TestComplaintsNameTheField(t *testing.T) {
+	cases := map[string]string{
+		`{"arch": {"span": "8 m", "rise": "2 m"}}`:                                                                                "ring.thickness: is needed",
+		`{"arch": {"span": "far"}}`:                                                                                               "arch.span:",
+		`{"arch": {"shape": "horseshoe", "span": "8", "rise": "2"}}`:                                                              `arch.shape: "horseshoe" is not`,
+		`{"arch": {"span": "8", "rise": "5"}, "ring": {"thickness": "0.4"}}`:                                                      "arch: arch shape: a segmental arch",
+		`{"arch": {"span": "8", "rise": "2"}, "ring": {"thickness": "0.4", "masonry": "marble"}}`:                                 "ring.masonry: no masonry",
+		`{"arch": {"span": "8", "rise": "2"}, "ring": {"thickness": "0.4"}, "fill": {"material": "peat"}}`:                        "fill.material: no fill",
+		`{"arch": {"span": "8", "rise": "2"}, "ring": {"thickness": "0.4"}, "fill": {"road": "grass"}}`:                           "fill.road: no surfacing",
+		`{"arch": {"span": "8", "rise": "2"}, "ring": {"thickness": "-1"}}`:                                                       "ring: arch shape",
+		`{"arch": {"span": "8", "rise": "2"}, "ring": {"thickness": "0.4"}, "fill": {"depth": "0.2", "surfacing": "0.3"}}`:        "fill: load",
+		`{"arch": {"span": "8", "rise": "2"}, "ring": {"thickness": "0.4", "width": "3"}, "analysis": {"effectiveWidth": "4 m"}}`: "analysis.effectiveWidth: 4 m is not within",
+		`{"arch": {"span": "8", "rise": "2"}, "ring": {"thickness": "0.4"}, "colour": "grey"}`:                                    "colour: is not a field",
+		`{"arch": {"span": 8}}`: "arch.span: expected string",
+		`{"arch": {"span": "8", "rise": "2"}, "ring": {"thickness": "0.4", "width": "x"}}`:                           "ring.width:",
+		`{"arch": {"span": "8", "rise": "2"}, "ring": {"thickness": "0.4", "unitWeight": "heavy"}}`:                  "ring.unitWeight:",
+		`{"arch": {"span": "8", "rise": "2"}, "ring": {"thickness": "0.4"}, "fill": {"depth": "deep"}}`:              "fill.depth:",
+		`{"arch": {"span": "8", "rise": "2"}, "ring": {"thickness": "0.4"}, "fill": {"unitWeight": "1 m"}}`:          "fill.unitWeight:",
+		`{"arch": {"span": "8", "rise": "2"}, "ring": {"thickness": "0.4"}, "fill": {"surfacing": "thin"}}`:          "fill.surfacing:",
+		`{"arch": {"span": "8", "rise": "2"}, "ring": {"thickness": "0.4"}, "fill": {"dispersal": "steep"}}`:         "fill.dispersal:",
+		`{"arch": {"span": "8", "rise": "2"}, "ring": {"thickness": "0.4"}, "analysis": {"effectiveWidth": "wide"}}`: "analysis.effectiveWidth:",
+		`{"arch": {"shape": "pointed", "span": "8", "radius": "x"}, "ring": {"thickness": "0.4"}}`:                   "arch.radius:",
+		`{"arch": {"span": "8", "rise": "2"}, "ring": {"thickness": "0.4"}} trailing`:                                "b.json:1:68: something follows",
+	}
+	for text, want := range cases {
+		_, err := config.Parse([]byte(text), "b.json")
+		if !errors.Is(err, config.ErrConfig) || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s\n  gave %v, want %q", text, err, want)
+		}
+	}
+}
+
+func TestSyntaxErrorsGiveLineAndColumn(t *testing.T) {
+	text := "{\n  \"name\": \"x\",\n  \"arch\": {\"span\" \"8 m\"}\n}"
+	_, err := config.Parse([]byte(text), "b.json")
+	if err == nil || !strings.Contains(err.Error(), "b.json:3:19:") {
+		t.Errorf("%v", err)
+	}
+	if _, err := config.Parse([]byte("\xef\xbb\xbf"+millLane), "bom.json"); err != nil {
+		t.Errorf("a byte order mark: %v", err)
+	}
+}
+
+func TestReadingFromDisk(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "mill.json")
+	if err := os.WriteFile(path, []byte(millLane), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := config.Read(path); err != nil || b.Name != "Mill Lane Bridge" {
+		t.Errorf("%v", err)
+	}
+	if _, err := config.Read(filepath.Join(t.TempDir(), "none.json")); !errors.Is(err, config.ErrConfig) {
+		t.Errorf("a missing file: %v", err)
+	}
+}
