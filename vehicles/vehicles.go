@@ -1,0 +1,102 @@
+// Package vehicles holds the axle groups of common lorries, to roll across an arch: each
+// axle's load and its distance behind the front axle. The weights and spacings are
+// typical of each kind, not the legal limits of any one country.
+package vehicles
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/craftbyte-dev/springline/loads"
+	"github.com/craftbyte-dev/springline/units"
+)
+
+// Vehicle is a set of axles in a row.
+type Vehicle struct {
+	Name string
+	// Axles are the loads in kN, front first.
+	Axles []float64
+	// Behind is each axle's distance behind the front axle, m; the first is nought.
+	Behind []float64
+}
+
+func t(tonnes ...float64) []float64 {
+	out := make([]float64, len(tonnes))
+	for i, v := range tonnes {
+		out[i] = v * units.Gravity
+	}
+	return out
+}
+
+var known = []Vehicle{
+	{"axle", t(11.5), []float64{0}},
+	{"18t lorry", t(7, 11), []float64{0, 3.0}},
+	{"26t lorry", t(7, 9.5, 9.5), []float64{0, 3.2, 4.55}},
+	{"32t lorry", t(6.5, 6.5, 9.5, 9.5), []float64{0, 1.8, 4.8, 6.15}},
+	{"40t artic", t(6.5, 10.5, 7.67, 7.67, 7.66), []float64{0, 3.6, 9.3, 10.65, 12.0}},
+	{"44t artic", t(7, 11.5, 8.5, 8.5, 8.5), []float64{0, 3.6, 9.3, 10.65, 12.0}},
+}
+
+// Lookup finds a vehicle by name, ignoring case.
+func Lookup(name string) (Vehicle, error) {
+	for _, v := range known {
+		if strings.EqualFold(v.Name, strings.TrimSpace(name)) {
+			return v, nil
+		}
+	}
+	return Vehicle{}, fmt.Errorf("no vehicle %q; known: %s", name, strings.Join(Names(), ", "))
+}
+
+// Names lists the vehicles there are.
+func Names() []string {
+	out := make([]string, len(known))
+	for i, v := range known {
+		out[i] = v.Name
+	}
+	sort.Strings(out)
+	return out
+}
+
+// Single is one axle of the given load, in kN.
+func Single(load float64) Vehicle {
+	return Vehicle{Name: "axle", Axles: []float64{load}, Behind: []float64{0}}
+}
+
+// Weight is the whole vehicle's load in kN.
+func (v Vehicle) Weight() float64 {
+	s := 0.0
+	for _, a := range v.Axles {
+		s += a
+	}
+	return s
+}
+
+// Length is the distance from the front axle to the back one.
+func (v Vehicle) Length() float64 { return v.Behind[len(v.Behind)-1] }
+
+// At is the vehicle's axles with its front axle at x, driving from left to right, leaving
+// out any axle off the span.
+func (v Vehicle) At(x, span float64) []loads.Axle {
+	var out []loads.Axle
+	for i, load := range v.Axles {
+		ax := x - v.Behind[i]
+		if ax >= 0 && ax <= span {
+			out = append(out, loads.Axle{X: ax, Load: load})
+		}
+	}
+	return out
+}
+
+// Positions are the places of the front axle as the vehicle crosses a span, every step
+// metres, from the front axle reaching the span to the last leaving it.
+func (v Vehicle) Positions(span, step float64) []float64 {
+	if step <= 0 {
+		step = span / 40
+	}
+	var out []float64
+	for x := 0.0; x <= span+v.Length()+1e-9; x += step {
+		out = append(out, x)
+	}
+	return out
+}

@@ -1,0 +1,85 @@
+package cli
+
+import (
+	"fmt"
+
+	"github.com/craftbyte-dev/springline/config"
+	"github.com/craftbyte-dev/springline/loads"
+	"github.com/craftbyte-dev/springline/mechanism"
+	"github.com/craftbyte-dev/springline/thrust"
+	"github.com/craftbyte-dev/springline/units"
+	"github.com/craftbyte-dev/springline/vehicles"
+)
+
+func init() {
+	register("collapse", command{
+		summary: "the load that fails the ring by four hinges, rolled across the span",
+		usage:   "springline collapse [--axle LOAD | --vehicle NAME] [--step 0.25] [--required F] <bridge.json>",
+		run:     collapseCommand,
+	})
+}
+
+// collapseOf rolls the vehicle over the bridge and finds the mechanism needing the
+// least multiple of it.
+func collapseOf(b config.Bridge, v vehicles.Vehicle, step float64) (mechanism.Mechanism, float64, error) {
+	dead, err := b.Loads.Dead()
+	if err != nil {
+		return mechanism.Mechanism{}, 0, err
+	}
+	ring := thrust.FromBridge(b.Loads.Ring, b.Loads.Pieces(), dead)
+	span := b.Shape.Span
+	liveAt := func(x float64) ([]loads.Load, error) {
+		return b.Loads.Live(v.At(x, span), b.EffectiveWidth)
+	}
+	return mechanism.Scan(ring.Joints, dead, v.Positions(span, step), liveAt)
+}
+
+func collapseCommand(e env, args []string) error {
+	fs := flags("collapse")
+	axle := fs.String("axle", "11.5t", "a single axle of this load")
+	vehicle := fs.String("vehicle", "", "a vehicle by name: "+fmt.Sprint(vehicles.Names()))
+	step := fs.Float64("step", 0.25, "move the load this many metres at a time")
+	required := fs.Float64("required", 1, "the factor the ring must reach")
+	path, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	if !(*step > 0) {
+		return usagef("--step must be above nought")
+	}
+	var v vehicles.Vehicle
+	if *vehicle != "" {
+		if v, err = vehicles.Lookup(*vehicle); err != nil {
+			return usagef("%v", err)
+		}
+	} else {
+		load, err := units.Parse(*axle, units.Force)
+		if err != nil {
+			return usagef("--axle: %v", err)
+		}
+		v = vehicles.Single(load)
+	}
+	b, err := config.Read(path)
+	if err != nil {
+		return err
+	}
+	m, at, err := collapseOf(b, v, *step)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(e.stdout, "%s under a %s of %s\n", b.Name, v.Name, units.Tonnes(v.Weight()))
+	fmt.Fprintf(e.stdout, "collapse factor %.2f with the front axle %s from the left springing\n", m.Factor, units.Metres(at))
+	fmt.Fprintf(e.stdout, "the ring fails under %s\n", units.Tonnes(m.Factor*v.Weight()))
+	for i, h := range m.Hinges {
+		face := "soffit"
+		if h.Outer {
+			face = "back"
+		}
+		fmt.Fprintf(e.stdout, "hinge %d at joint %d on the %s, %s along and %s up\n", i+1, h.Joint, face, units.Metres(h.At.X), units.Metres(h.At.Y))
+	}
+	if m.Factor < *required {
+		fmt.Fprintf(e.stdout, "below the %.2f required\n", *required)
+		return errFindings
+	}
+	return nil
+}
