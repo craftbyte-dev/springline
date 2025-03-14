@@ -16,6 +16,7 @@ import (
 	"github.com/craftbyte-dev/springline/arch"
 	"github.com/craftbyte-dev/springline/loads"
 	"github.com/craftbyte-dev/springline/material"
+	"github.com/craftbyte-dev/springline/mexe"
 	"github.com/craftbyte-dev/springline/units"
 )
 
@@ -29,6 +30,19 @@ type File struct {
 	Ring     Ring     `json:"ring"`
 	Fill     Fill     `json:"fill"`
 	Analysis Analysis `json:"analysis"`
+	Mexe     *Mexe    `json:"mexe"`
+}
+
+// Mexe is what the MEXE assessment needs beyond the shape of the bridge.
+type Mexe struct {
+	Barrel    float64 `json:"barrel"`
+	Fill      float64 `json:"fill"`
+	Condition float64 `json:"condition"`
+	Joints    struct {
+		Width    string `json:"width"`
+		Pointing string `json:"pointing"`
+		Mortar   string `json:"mortar"`
+	} `json:"joints"`
 }
 
 // Arch is the shape of the intrados.
@@ -72,7 +86,17 @@ type Bridge struct {
 	Loads   loads.Bridge
 	// EffectiveWidth is the width of barrel taken to carry one axle, m.
 	EffectiveWidth float64
+	// Mexe is the bridge as the MEXE method sees it.
+	Mexe mexe.Arch
 }
+
+// barrel factors by masonry and fill factors by fill, as the method's tables give them
+var barrelFactors = map[string]float64{
+	"granite": 1.5, "limestone": 1.2, "engineering brick": 1.2, "concrete": 1.2,
+	"sandstone": 1.0, "common brick": 1.0, "rubble": 0.9,
+}
+
+var fillFactors = map[string]float64{"mass concrete": 1.0, "granular": 0.7, "rubble": 0.7, "clay": 0.5}
 
 func fail(field, format string, a ...any) error {
 	return fmt.Errorf("%w: %s: %s", ErrConfig, field, fmt.Sprintf(format, a...))
@@ -222,7 +246,42 @@ func (f File) Build() (Bridge, error) {
 	if !(b.EffectiveWidth > 0) || b.EffectiveWidth > width+1e-9 {
 		return Bridge{}, fail("analysis.effectiveWidth", "%g m is not within the %g m barrel", b.EffectiveWidth, width)
 	}
+	if b.Mexe, err = f.mexe(b, depth); err != nil {
+		return Bridge{}, err
+	}
 	return b, nil
+}
+
+func (f File) mexe(b Bridge, depth float64) (mexe.Arch, error) {
+	quarter, _ := b.Shape.HeightAt(b.Shape.Span / 4)
+	a := mexe.Arch{
+		Span: b.Shape.Span, RiseCrown: b.Shape.Rise, RiseQuarter: quarter,
+		Ring: b.Loads.Ring.Thickness, Fill: depth,
+		Barrel: barrelFactors[b.Masonry.Name], FillFactor: fillFactors[b.Fill.Name],
+		Condition: 1, Joints: mexe.Joints{Width: 0.01, Mortar: "fair"},
+	}
+	m := f.Mexe
+	if m == nil {
+		return a, nil
+	}
+	if m.Barrel != 0 {
+		a.Barrel = m.Barrel
+	}
+	if m.Fill != 0 {
+		a.FillFactor = m.Fill
+	}
+	if m.Condition != 0 {
+		a.Condition = m.Condition
+	}
+	var err error
+	if a.Joints.Width, err = quantity("mexe.joints.width", m.Joints.Width, units.Length, 0.01, false); err != nil {
+		return a, err
+	}
+	if a.Joints.Pointing, err = quantity("mexe.joints.pointing", m.Joints.Pointing, units.Length, 0, false); err != nil {
+		return a, err
+	}
+	a.Joints.Mortar = orDefault(m.Joints.Mortar, "fair")
+	return a, nil
 }
 
 func (f File) shape(span float64) (*arch.Shape, error) {
