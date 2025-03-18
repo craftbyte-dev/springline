@@ -13,6 +13,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/craftbyte-dev/springline/abutment"
 	"github.com/craftbyte-dev/springline/arch"
 	"github.com/craftbyte-dev/springline/loads"
 	"github.com/craftbyte-dev/springline/material"
@@ -25,12 +26,24 @@ var ErrConfig = errors.New("bridge file")
 
 // File is the bridge file as written.
 type File struct {
-	Name     string   `json:"name"`
-	Arch     Arch     `json:"arch"`
-	Ring     Ring     `json:"ring"`
-	Fill     Fill     `json:"fill"`
-	Analysis Analysis `json:"analysis"`
-	Mexe     *Mexe    `json:"mexe"`
+	Name     string    `json:"name"`
+	Arch     Arch      `json:"arch"`
+	Ring     Ring      `json:"ring"`
+	Fill     Fill      `json:"fill"`
+	Analysis Analysis  `json:"analysis"`
+	Mexe     *Mexe     `json:"mexe"`
+	Abutment *Abutment `json:"abutment"`
+}
+
+// Abutment is the block each springing stands on, the same at both ends.
+type Abutment struct {
+	Height   string  `json:"height"`
+	Base     string  `json:"base"`
+	Top      string  `json:"top"`
+	Masonry  string  `json:"masonry"`
+	Friction float64 `json:"friction"`
+	Bearing  string  `json:"bearing"`
+	Backing  string  `json:"backing"`
 }
 
 // Mexe is what the MEXE assessment needs beyond the shape of the bridge.
@@ -88,6 +101,8 @@ type Bridge struct {
 	EffectiveWidth float64
 	// Mexe is the bridge as the MEXE method sees it.
 	Mexe mexe.Arch
+	// Abutment is nil when the file describes none.
+	Abutment *abutment.Abutment
 }
 
 // barrel factors by masonry and fill factors by fill, as the method's tables give them
@@ -249,7 +264,51 @@ func (f File) Build() (Bridge, error) {
 	if b.Mexe, err = f.mexe(b, depth); err != nil {
 		return Bridge{}, err
 	}
+	if f.Abutment != nil {
+		if b.Abutment, err = f.abutment(); err != nil {
+			return Bridge{}, err
+		}
+	}
 	return b, nil
+}
+
+func (f File) abutment() (*abutment.Abutment, error) {
+	in := f.Abutment
+	m, err := material.LookupMasonry(orDefault(in.Masonry, orDefault(f.Ring.Masonry, "sandstone")))
+	if err != nil {
+		return nil, fail("abutment.masonry", "%v", err)
+	}
+	a := &abutment.Abutment{UnitWeight: m.UnitWeight, Friction: in.Friction}
+	if a.Friction == 0 {
+		a.Friction = 0.6
+	}
+	fields := []struct {
+		name, text string
+		kind       units.Kind
+		to         *float64
+		fallback   float64
+		required   bool
+	}{
+		{"abutment.height", in.Height, units.Length, &a.Height, 0, true},
+		{"abutment.base", in.Base, units.Length, &a.Base, 0, true},
+		{"abutment.top", in.Top, units.Length, &a.Top, -1, false},
+		{"abutment.bearing", in.Bearing, units.Pressure, &a.Bearing, 300, false},
+		{"abutment.backing", in.Backing, units.Force, &a.Backing, 0, false},
+	}
+	for _, fl := range fields {
+		v, err := quantity(fl.name, fl.text, fl.kind, fl.fallback, fl.required)
+		if err != nil {
+			return nil, err
+		}
+		*fl.to = v
+	}
+	if a.Top < 0 {
+		a.Top = a.Base
+	}
+	if _, err := a.Stability(0, 0); err != nil {
+		return nil, fail("abutment", "%v", err)
+	}
+	return a, nil
 }
 
 func (f File) mexe(b Bridge, depth float64) (mexe.Arch, error) {
