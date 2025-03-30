@@ -12,6 +12,7 @@ import (
 	"math"
 
 	"github.com/craftbyte-dev/springline/arch"
+	"github.com/craftbyte-dev/springline/geom"
 )
 
 // ErrLoad is wrapped by every error from a load case that cannot be worked out.
@@ -205,3 +206,6 @@ func Total(ls []Load) float64 {
 	}
 	return s
 }
+
+// Point is where the axle stands on a road at the given level.
+func (a Axle) Point(road float64) geom.Point { return geom.P(a.X, road) }
