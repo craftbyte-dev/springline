@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"math"
 	"text/tabwriter"
 
 	"github.com/craftbyte-dev/springline/config"
@@ -16,13 +15,6 @@ func init() {
 		usage:   "springline abutment [--line middle|least|most] [--axle X:LOAD]... [--overturn 2] [--slide 1.5] <bridge.json>",
 		run:     abutmentCommand,
 	})
-}
-
-func ratio(v float64) string {
-	if math.IsInf(v, 1) {
-		return "no load"
-	}
-	return fmt.Sprintf("%.2f", v)
 }
 
 func abutmentCommand(e env, args []string) error {

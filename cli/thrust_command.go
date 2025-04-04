@@ -3,8 +3,6 @@ package cli
 import (
 	"fmt"
 	"math"
-	"strconv"
-	"strings"
 	"text/tabwriter"
 
 	"github.com/craftbyte-dev/springline/config"
@@ -22,45 +20,6 @@ func init() {
 	})
 }
 
-// axleFlags collects --axle options of the form 3.2:11.5t or 3.2m:100kN.
-type axleFlags []loads.Axle
-
-func (a *axleFlags) String() string { return fmt.Sprint(*a) }
-
-func (a *axleFlags) Set(text string) error {
-	at, load, ok := strings.Cut(text, ":")
-	if !ok {
-		return fmt.Errorf("an axle is written POSITION:LOAD, such as 2.5:11.5t")
-	}
-	x, err := units.Parse(at, units.Length)
-	if err != nil {
-		return err
-	}
-	w, err := units.Parse(load, units.Force)
-	if err != nil {
-		return err
-	}
-	*a = append(*a, loads.Axle{X: x, Load: w})
-	return nil
-}
-
-// fractions reads three comma separated fractions.
-func fractions(text string) ([3]float64, error) {
-	var out [3]float64
-	parts := strings.Split(text, ",")
-	if len(parts) != 3 {
-		return out, usagef("--through takes three fractions across the joints, such as 0.5,0.5,0.5")
-	}
-	for i, p := range parts {
-		v, err := strconv.ParseFloat(strings.TrimSpace(p), 64)
-		if err != nil {
-			return out, usagef("--through: %q is not a fraction", p)
-		}
-		out[i] = v
-	}
-	return out, nil
-}
-
 // ringLoads is the analysis ring with the dead load and any axles, these times factor.
 func ringLoads(b config.Bridge, axles []loads.Axle, factor float64) (thrust.Ring, error) {
 	dead, err := b.Loads.Dead()
@@ -76,15 +35,6 @@ func ringLoads(b config.Bridge, axles []loads.Axle, factor float64) (thrust.Ring
 		total = loads.Add(dead, live, factor)
 	}
 	return thrust.FromBridge(b.Loads.Ring, b.Loads.Pieces(), total), nil
-}
-
-// whole writes a number to the nearest whole, never as -0.
-func whole(v float64) string {
-	r := math.Round(v)
-	if r == 0 {
-		return "0"
-	}
-	return strconv.FormatFloat(r, 'f', 0, 64)
 }
 
 func thrustCommand(e env, args []string) error {

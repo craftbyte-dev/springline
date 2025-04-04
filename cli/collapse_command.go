@@ -47,17 +47,9 @@ func collapseCommand(e env, args []string) error {
 	if !(*step > 0) {
 		return usagef("--step must be above nought")
 	}
-	var v vehicles.Vehicle
-	if *vehicle != "" {
-		if v, err = vehicles.Lookup(*vehicle); err != nil {
-			return usagef("%v", err)
-		}
-	} else {
-		load, err := units.Parse(*axle, units.Force)
-		if err != nil {
-			return usagef("--axle: %v", err)
-		}
-		v = vehicles.Single(load)
+	v, err := vehicleOption(*axle, *vehicle)
+	if err != nil {
+		return err
 	}
 	b, err := config.Read(path)
 	if err != nil {

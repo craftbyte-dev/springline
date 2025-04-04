@@ -8,8 +8,6 @@ import (
 	"github.com/craftbyte-dev/springline/loads"
 	"github.com/craftbyte-dev/springline/svg"
 	"github.com/craftbyte-dev/springline/thrust"
-	"github.com/craftbyte-dev/springline/units"
-	"github.com/craftbyte-dev/springline/vehicles"
 )
 
 func init() {
@@ -49,17 +47,9 @@ func drawCommand(e env, args []string) error {
 	ring := thrust.FromBridge(b.Loads.Ring, pieces, dead)
 	switch {
 	case *collapse:
-		var v vehicles.Vehicle
-		if *vehicle != "" {
-			if v, err = vehicles.Lookup(*vehicle); err != nil {
-				return usagef("%v", err)
-			}
-		} else {
-			load, err := units.Parse(*axle, units.Force)
-			if err != nil {
-				return usagef("--axle: %v", err)
-			}
-			v = vehicles.Single(load)
+		v, err := vehicleOption(*axle, *vehicle)
+		if err != nil {
+			return err
 		}
 		m, at, err := collapseOf(b, v, 0.25)
 		if err != nil {
