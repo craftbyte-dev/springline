@@ -1,0 +1,28 @@
+package cli_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/craftbyte-dev/springline/cli"
+)
+
+func TestRate(t *testing.T) {
+	path := bridgeFile(t, millLane)
+	r := run("rate", "--step", "1", path)
+	if r.code != cli.OK || !strings.Contains(r.out, "fails at 3.30 times") || !strings.Contains(r.out, "the heaviest allowed is the") {
+		t.Fatalf("%+v", r)
+	}
+	if strings.Count(r.out, " allowed")+strings.Count(r.out, "not allowed") < 6 {
+		t.Errorf("%s", r.out)
+	}
+	strict := run("rate", "--step", "1", "--masonry", "50", path)
+	if strict.code != cli.Findings || !strings.Contains(strict.out, "no vehicle in the list may cross") {
+		t.Errorf("%+v", strict)
+	}
+	for _, bad := range [][]string{{"--live", "0.5"}, {"--step", "0"}} {
+		if r := run(append(append([]string{"rate"}, bad...), path)...); r.code != cli.Usage {
+			t.Errorf("%v: %+v", bad, r)
+		}
+	}
+}
