@@ -27,7 +27,9 @@ type Shape struct {
 	Radius float64
 	// Pointed is true when the crown is a corner, where two arcs meet.
 	Pointed bool
-	point   func(t float64) geom.Point
+	// Haunch is the radius of the haunch arcs of a three centred arch.
+	Haunch float64
+	point  func(t float64) geom.Point
 	// table of arc length against t, for dividing the ring
 	ts, ls []float64
 }
@@ -219,4 +221,44 @@ func (s *Shape) HeightAt(x float64) (float64, bool) {
 		}
 	}
 	return s.point((lo + hi) / 2).Y, true
+}
+
+// ThreeCentred is a basket handle arch: a flat crown arc meeting two sharper haunch
+// arcs, each struck through `haunch` degrees from a centre on the springing line, the
+// arcs touching where they meet. It is drawn to a given span and rise, the haunch radius
+// and the crown radius following from them.
+func ThreeCentred(span, rise, haunch float64) (*Shape, error) {
+	if err := checkSpan(span, rise); err != nil {
+		return nil, err
+	}
+	if haunch <= 0 || haunch >= 90 {
+		return nil, shapeErr("the haunch arcs turn through more than 0 and less than 90 degrees, not %g", haunch)
+	}
+	a := haunch * math.Pi / 180
+	sa, ca := math.Sin(a), math.Cos(a)
+	// the haunch radius r1 and crown radius r2 meet both the half span and the rise:
+	//   r1 (1 - cos a) + r2 cos a = span / 2
+	//   r1 sin a + r2 (1 - sin a) = rise
+	r1 := (rise - (1-sa)*span/(2*ca)) / (sa - (1-sa)*(1-ca)/ca)
+	r2 := (span/2 - r1*(1-ca)) / ca
+	if !(r1 > 0) || r2 < r1 || rise >= span/2 {
+		return nil, shapeErr("a rise of %g on a %g span cannot be drawn with %g degree haunches", rise, span, haunch)
+	}
+	crownY := rise - r2
+	lh, lc := r1*a, r2*(math.Pi-2*a)
+	edge := lh / (2*lh + lc) // the share of t each haunch takes
+	s := newShape("three-centred", span, rise, r2, func(t float64) geom.Point {
+		switch {
+		case t <= edge:
+			th := math.Pi - a*t/edge
+			return geom.P(r1+r1*math.Cos(th), r1*math.Sin(th))
+		case t >= 1-edge:
+			th := a * (1 - t) / edge
+			return geom.P(span-r1+r1*math.Cos(th), r1*math.Sin(th))
+		}
+		th := math.Pi - a - (math.Pi-2*a)*(t-edge)/(1-2*edge)
+		return geom.P(span/2+r2*math.Cos(th), crownY+r2*math.Sin(th))
+	})
+	s.Haunch = r1
+	return s, nil
 }

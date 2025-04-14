@@ -47,7 +47,7 @@ func TestDefaultsAndOtherShapes(t *testing.T) {
 	if err != nil || b.Shape.Kind != "semicircular" || b.Name != "arch" || b.Loads.Voussoirs != 24 || !near(b.EffectiveWidth, 1) {
 		t.Errorf("%+v %v", b, err)
 	}
-	for _, shape := range []string{"pointed", "elliptical", "parabolic", "catenary"} {
+	for _, shape := range []string{"pointed", "elliptical", "parabolic", "catenary", "three-centred"} {
 		text := `{"arch": {"shape": "` + shape + `", "span": "6 m", "rise": "2 m"}, "ring": {"thickness": "0.5", "width": "4 m"}}`
 		if b, err := config.Parse([]byte(text), "x.json"); err != nil || b.Shape.Kind != shape {
 			t.Errorf("%s: %v", shape, err)

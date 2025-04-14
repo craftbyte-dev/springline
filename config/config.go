@@ -367,8 +367,10 @@ func (f File) shape(span float64) (*arch.Shape, error) {
 		s, err = arch.Parabolic(span, rise)
 	case "catenary":
 		s, err = arch.Catenary(span, rise)
+	case "three-centred", "three-centered", "basket":
+		s, err = arch.ThreeCentred(span, rise, 60)
 	default:
-		return nil, fail("arch.shape", "%q is not segmental, semicircular, pointed, elliptical, parabolic or catenary", f.Arch.Shape)
+		return nil, fail("arch.shape", "%q is not segmental, semicircular, pointed, elliptical, parabolic, three-centred or catenary", f.Arch.Shape)
 	}
 	if err != nil {
 		var ce interface{ Unwrap() error }
