@@ -14,7 +14,7 @@ import (
 func init() {
 	register("collapse", command{
 		summary: "the load that fails the ring by four hinges, rolled across the span",
-		usage:   "springline collapse [--axle LOAD | --vehicle NAME] [--step 0.25] [--required F] <bridge.json>",
+		usage:   "springline collapse [--axle LOAD | --vehicle NAME] [--step 0.25] [--required F] [--separated N] <bridge.json>",
 		run:     collapseCommand,
 	})
 }
@@ -40,6 +40,7 @@ func collapseCommand(e env, args []string) error {
 	vehicle := fs.String("vehicle", "", "a vehicle by name: "+fmt.Sprint(vehicles.Names()))
 	step := fs.Float64("step", 0.25, "move the load this many metres at a time")
 	required := fs.Float64("required", 1, "the factor the ring must reach")
+	separated := fs.Int("separated", 1, "analyse the innermost of this many rings that have come apart")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -54,6 +55,15 @@ func collapseCommand(e env, args []string) error {
 	b, err := config.Read(path)
 	if err != nil {
 		return err
+	}
+	if *separated < 1 {
+		return usagef("--separated counts the rings, one or more")
+	}
+	if *separated > 1 {
+		if b.Loads, err = b.Loads.Separated(*separated); err != nil {
+			return err
+		}
+		fmt.Fprintf(e.stdout, "the innermost of %d rings apart, %s thick\n", *separated, units.Millimetres(b.Loads.Ring.Thickness))
 	}
 	m, at, err := collapseOf(b, v, *step)
 	if err != nil {

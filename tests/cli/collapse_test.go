@@ -39,3 +39,26 @@ func TestCollapseUnderALorryAndAHighBar(t *testing.T) {
 		}
 	}
 }
+
+func TestSeparatedRingsAreWeaker(t *testing.T) {
+	path := bridgeFile(t, millLane)
+	factor := func(r result) string {
+		for _, line := range strings.Split(r.out, "\n") {
+			if strings.HasPrefix(line, "collapse factor ") {
+				return strings.Fields(line)[2]
+			}
+		}
+		return ""
+	}
+	bonded := run("collapse", "--step", "0.5", path)
+	apart := run("collapse", "--step", "0.5", "--separated", "3", path)
+	if apart.code != cli.OK || !strings.Contains(apart.out, "the innermost of 3 rings apart, 150 mm thick") {
+		t.Fatalf("%+v", apart)
+	}
+	if !(factor(apart) < factor(bonded)) {
+		t.Errorf("rings apart fail at %s, bonded at %s", factor(apart), factor(bonded))
+	}
+	if r := run("collapse", "--separated", "0", path); r.code != cli.Usage {
+		t.Errorf("%+v", r)
+	}
+}

@@ -149,3 +149,31 @@ func TestBadLoadCases(t *testing.T) {
 		t.Error("no effective width")
 	}
 }
+
+func TestSeparatedRings(t *testing.T) {
+	b := bridge(t)
+	inner, err := b.Separated(3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !near(inner.Ring.Thickness, 0.15, 1e-12) || !near(inner.Share, 1.0/3, 1e-12) || !near(inner.FillAtCrown, 0.8, 1e-12) {
+		t.Errorf("%+v", inner)
+	}
+	// the road stays where it was
+	if !near(inner.RoadLevel(), b.RoadLevel(), 1e-12) {
+		t.Errorf("road at %v, was %v", inner.RoadLevel(), b.RoadLevel())
+	}
+	// a third of the axle on the inner ring
+	whole, _ := b.Live([]loads.Axle{{X: 4, Load: 90}}, 1)
+	part, _ := inner.Live([]loads.Axle{{X: 4, Load: 90}}, 1)
+	if !near(loads.Total(part), loads.Total(whole)/3, 1e-9) {
+		t.Errorf("%v against %v", loads.Total(part), loads.Total(whole))
+	}
+	if _, err := b.Separated(0); !errors.Is(err, loads.ErrLoad) {
+		t.Error("no rings")
+	}
+	b.Share = 2
+	if _, err := b.Dead(); !errors.Is(err, loads.ErrLoad) {
+		t.Error("a share above one")
+	}
+}

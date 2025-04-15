@@ -38,6 +38,33 @@ type Bridge struct {
 	SurfacingWeight float64
 	// Dispersal is the angle from the vertical a wheel load spreads at through the fill.
 	Dispersal float64
+	// Share is the part of the fill and the traffic this ring carries: one for a ring
+	// that is whole, less for one of several rings that have come apart.
+	Share float64
+}
+
+// share is the part of the loads over the ring that it carries, one when not set.
+func (b Bridge) share() float64 {
+	if b.Share == 0 {
+		return 1
+	}
+	return b.Share
+}
+
+// Separated is the innermost of n rings that have parted, each of a part of the
+// thickness and carrying a part of the fill and traffic, with what lies above all n of
+// them still above it: the ring that fails first when rings come apart.
+func (b Bridge) Separated(n int) (Bridge, error) {
+	if n < 1 {
+		return Bridge{}, fmt.Errorf("%w: %d rings", ErrLoad, n)
+	}
+	out := b
+	out.Ring.Thickness = b.Ring.Thickness / float64(n)
+	// the outer rings are taken at the fill's weight, a little light for brick, and with
+	// the fill they sit on the inner ring with its share
+	out.FillAtCrown = b.FillAtCrown + b.Ring.Thickness - out.Ring.Thickness
+	out.Share = b.share() / float64(n)
+	return out, nil
 }
 
 // Check refuses a bridge whose loads cannot be worked out.
@@ -51,6 +78,8 @@ func (b Bridge) Check() error {
 		return fmt.Errorf("%w: the surfacing of %g m must lie within the %g m over the crown", ErrLoad, b.Surfacing, b.FillAtCrown)
 	case b.FillWeight < 0 || b.SurfacingWeight < 0:
 		return fmt.Errorf("%w: fill and surfacing cannot weigh less than nothing", ErrLoad)
+	case b.Share < 0 || b.Share > 1:
+		return fmt.Errorf("%w: a ring cannot carry %g of the load", ErrLoad, b.Share)
 	case b.Dispersal < 0 || b.Dispersal >= 80:
 		return fmt.Errorf("%w: a dispersal of %g degrees from the vertical", ErrLoad, b.Dispersal)
 	}
@@ -111,7 +140,7 @@ func (b Bridge) Dead() ([]Load, error) {
 			x := x0 + (x1-x0)*(float64(k)+0.5)/steps
 			depth := math.Max(0, road-b.extradosHeight(v, x))
 			surf := math.Min(depth, b.Surfacing)
-			w := ((depth-surf)*b.FillWeight + surf*b.SurfacingWeight) * (x1 - x0) / steps
+			w := ((depth-surf)*b.FillWeight + surf*b.SurfacingWeight) * (x1 - x0) / steps * b.share()
 			fill += w
 			moment += w * x
 		}
@@ -165,7 +194,7 @@ func (b Bridge) Live(axles []Axle, effective float64) ([]Load, error) {
 		depth := math.Max(0, road-b.extradosHeight(mid, a.X))
 		half := Contact/2 + depth*spread
 		lo, hi := a.X-half, a.X+half
-		per := a.Load / effective / (hi - lo)
+		per := a.Load / effective / (hi - lo) * b.share()
 		for i, v := range pieces {
 			x0, x1 := b.backX(v)
 			l, h := math.Max(lo, x0), math.Min(hi, x1)
