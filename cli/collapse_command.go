@@ -41,6 +41,7 @@ func collapseCommand(e env, args []string) error {
 	step := fs.Float64("step", 0.25, "move the load this many metres at a time")
 	required := fs.Float64("required", 1, "the factor the ring must reach")
 	separated := fs.Int("separated", 1, "analyse the innermost of this many rings that have come apart")
+	asJSON := fs.Bool("json", false, "write the mechanism as JSON")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -63,11 +64,22 @@ func collapseCommand(e env, args []string) error {
 		if b.Loads, err = b.Loads.Separated(*separated); err != nil {
 			return err
 		}
-		fmt.Fprintf(e.stdout, "the innermost of %d rings apart, %s thick\n", *separated, units.Millimetres(b.Loads.Ring.Thickness))
+		if !*asJSON {
+			fmt.Fprintf(e.stdout, "the innermost of %d rings apart, %s thick\n", *separated, units.Millimetres(b.Loads.Ring.Thickness))
+		}
 	}
 	m, at, err := collapseOf(b, v, *step)
 	if err != nil {
 		return err
+	}
+	if *asJSON {
+		if err := writeJSON(e, collapseJSON(b.Name, v, m, at)); err != nil {
+			return err
+		}
+		if m.Factor < *required {
+			return errFindings
+		}
+		return nil
 	}
 	fmt.Fprintf(e.stdout, "%s under a %s of %s\n", b.Name, v.Name, units.Tonnes(v.Weight()))
 	fmt.Fprintf(e.stdout, "collapse factor %.2f with the front axle %s from the left springing\n", m.Factor, units.Metres(at))

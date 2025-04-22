@@ -41,6 +41,7 @@ func thrustCommand(e env, args []string) error {
 	fs := flags("thrust")
 	through := fs.String("through", "0.5,0.5,0.5", "fractions across the left springing, crown and right springing")
 	safest := fs.Bool("safest", false, "the line keeping closest to the middle of the ring")
+	asJSON := fs.Bool("json", false, "write the line as JSON")
 	factor := fs.Float64("factor", 1, "multiply the axle loads by this")
 	var axles axleFlags
 	fs.Var(&axles, "axle", "an axle as POSITION:LOAD, which may be given more than once")
@@ -69,6 +70,9 @@ func thrustCommand(e env, args []string) error {
 	}
 	if err != nil {
 		return err
+	}
+	if *asJSON {
+		return writeJSON(e, thrustJSON(b.Name, line, r, gf))
 	}
 	fmt.Fprintf(e.stdout, "%s\n", b.Name)
 	fmt.Fprintf(e.stdout, "horizontal thrust %s/m, reactions %s/m and %s/m\n",
