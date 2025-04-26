@@ -12,6 +12,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"runtime"
+	"sync"
 
 	"github.com/craftbyte-dev/springline/geom"
 	"github.com/craftbyte-dev/springline/loads"
@@ -141,21 +143,48 @@ func try(hs [4]Hinge, pd, pl prefix) (Mechanism, bool) {
 }
 
 // Scan moves the live load across the span and finds where it fails the ring at the
-// least factor. liveAt gives the live loads for the load at a position.
+// least factor. liveAt gives the live loads for the load at a position. The positions
+// are tried in parallel; the result is the same as trying them in turn, the first of
+// equal factors winning.
 func Scan(joints []thrust.Joint, dead []loads.Load, positions []float64, liveAt func(x float64) ([]loads.Load, error)) (Mechanism, float64, error) {
-	worst := Mechanism{Factor: math.Inf(1)}
-	at := math.NaN()
-	for _, x := range positions {
+	type outcome struct {
+		m  Mechanism
+		ok bool
+	}
+	results := make([]outcome, len(positions))
+	// the live loads are worked out first, in order, so liveAt need not be safe to call
+	// from several goroutines at once
+	lives := make([][]loads.Load, len(positions))
+	for i, x := range positions {
 		live, err := liveAt(x)
 		if err != nil {
 			return Mechanism{}, 0, err
 		}
-		m, err := Collapse(joints, dead, live)
-		if err != nil {
-			continue
-		}
-		if m.Factor < worst.Factor {
-			worst, at = m, x
+		lives[i] = live
+	}
+	workers := runtime.GOMAXPROCS(0)
+	next := make(chan int)
+	var wg sync.WaitGroup
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range next {
+				m, err := Collapse(joints, dead, lives[i])
+				results[i] = outcome{m: m, ok: err == nil}
+			}
+		}()
+	}
+	for i := range positions {
+		next <- i
+	}
+	close(next)
+	wg.Wait()
+	worst := Mechanism{Factor: math.Inf(1)}
+	at := math.NaN()
+	for i, r := range results {
+		if r.ok && r.m.Factor < worst.Factor {
+			worst, at = r.m, positions[i]
 		}
 	}
 	if math.IsNaN(at) {

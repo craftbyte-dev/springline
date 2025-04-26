@@ -154,3 +154,23 @@ func TestNoMechanism(t *testing.T) {
 		t.Error("no position fails the ring")
 	}
 }
+
+func TestScanInParallelGivesTheSameAnswer(t *testing.T) {
+	s := bridge(t, 0.3)
+	positions := []float64{0.5, 1.5, 2, 2.5, 3.5, 4.5, 5.5, 6, 6.5, 7.5}
+	worst, at, err := mechanism.Scan(s.ring.Joints, s.dead, positions, s.liveAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// try them one by one
+	best, where := math.Inf(1), math.NaN()
+	for _, x := range positions {
+		live, _ := s.liveAt(x)
+		if m, err := mechanism.Collapse(s.ring.Joints, s.dead, live); err == nil && m.Factor < best {
+			best, where = m.Factor, x
+		}
+	}
+	if worst.Factor != best || at != where {
+		t.Errorf("in parallel %v at %v, in turn %v at %v", worst.Factor, at, best, where)
+	}
+}
