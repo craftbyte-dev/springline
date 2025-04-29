@@ -148,3 +148,39 @@ func (r Ring) Extremes() (least, most Line, err error) {
 	most, _ = r.Through(pm[0], pm[1], pm[2])
 	return least, most, nil
 }
+
+// Touch is a joint where a line of thrust reaches a face of the ring: where the joint
+// opens on the other face as a crack, and the ring turns as on a hinge.
+type Touch struct {
+	Joint int
+	Outer bool
+}
+
+// Touches lists the joints where the line comes within `near` of either face, as a
+// fraction of the joint, keeping only the closest joint of each run of neighbours.
+func (l Line) Touches(near float64) []Touch {
+	var out []Touch
+	best := -1
+	flush := func() {
+		if best >= 0 {
+			c := l.Crossings[best]
+			out = append(out, Touch{Joint: c.Joint, Outer: c.Fraction > 0.5})
+			best = -1
+		}
+	}
+	for i, c := range l.Crossings {
+		gap := math.Min(math.Abs(c.Fraction), math.Abs(1-c.Fraction))
+		if math.IsNaN(gap) || gap > near {
+			flush()
+			continue
+		}
+		if best >= 0 && (c.Fraction > 0.5) != (l.Crossings[best].Fraction > 0.5) {
+			flush()
+		}
+		if best < 0 || gap < math.Min(math.Abs(l.Crossings[best].Fraction), math.Abs(1-l.Crossings[best].Fraction)) {
+			best = i
+		}
+	}
+	flush()
+	return out
+}
