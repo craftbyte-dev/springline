@@ -54,3 +54,22 @@ func TestThrustWithAnAxle(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+func TestCrushing(t *testing.T) {
+	weak := strings.Replace(millLane, `"masonry": "sandstone"`, `"masonry": "sandstone", "strength": "600 kPa"`, 1)
+	r := run("thrust", bridgeFile(t, weak))
+	if r.code != cli.Findings || !strings.Contains(r.out, "crushing") || !strings.Contains(r.out, "stressed past 200 kPa") {
+		t.Errorf("%+v", r)
+	}
+	if r := run("thrust", "--strength-factor", "0.5", bridgeFile(t, millLane)); r.code != cli.Usage {
+		t.Errorf("%+v", r)
+	}
+	bad := strings.Replace(millLane, `"masonry": "sandstone"`, `"masonry": "sandstone", "strength": "0 kPa"`, 1)
+	if r := run("thrust", bridgeFile(t, bad)); r.code != cli.Failed || !strings.Contains(r.err, "ring.strength") {
+		t.Errorf("%+v", r)
+	}
+	odd := strings.Replace(millLane, `"masonry": "sandstone"`, `"masonry": "sandstone", "strength": "strong"`, 1)
+	if r := run("thrust", bridgeFile(t, odd)); r.code != cli.Failed {
+		t.Errorf("%+v", r)
+	}
+}

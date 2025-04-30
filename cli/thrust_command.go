@@ -42,6 +42,7 @@ func thrustCommand(e env, args []string) error {
 	through := fs.String("through", "0.5,0.5,0.5", "fractions across the left springing, crown and right springing")
 	safest := fs.Bool("safest", false, "the line keeping closest to the middle of the ring")
 	asJSON := fs.Bool("json", false, "write the line as JSON")
+	strengthFactor := fs.Float64("strength-factor", 3, "divide the masonry's crushing strength by this")
 	factor := fs.Float64("factor", 1, "multiply the axle loads by this")
 	var axles axleFlags
 	fs.Var(&axles, "axle", "an axle as POSITION:LOAD, which may be given more than once")
@@ -79,7 +80,11 @@ func thrustCommand(e env, args []string) error {
 		units.Kilonewtons(line.H), units.Kilonewtons(line.Left), units.Kilonewtons(line.Right))
 	w := tabwriter.NewWriter(e.stdout, 0, 0, 2, ' ', tabwriter.AlignRight)
 	fmt.Fprintln(w, "joint\tacross\toff centre mm\tthrust kN/m\tmean kPa\tpeak kPa\t\t")
-	outside, outsideThird := 0, 0
+	if !(*strengthFactor >= 1) {
+		return usagef("--strength-factor must be at least 1")
+	}
+	allowed := b.Masonry.Strength / *strengthFactor
+	outside, outsideThird, crushing := 0, 0, 0
 	for i, c := range line.Crossings {
 		depth := r.Joints[i].Depth()
 		ecc := (c.Fraction - 0.5) * depth
@@ -89,6 +94,9 @@ func thrustCommand(e env, args []string) error {
 		case math.IsNaN(c.Fraction) || c.Fraction < 0 || c.Fraction > 1:
 			note = "outside the ring"
 			outside++
+		case peak > allowed:
+			note = "crushing"
+			crushing++
 		case c.Fraction < 1.0/3 || c.Fraction > 2.0/3:
 			note = "outside the middle third"
 			outsideThird++
@@ -104,6 +112,9 @@ func thrustCommand(e env, args []string) error {
 	switch {
 	case outside > 0:
 		fmt.Fprintf(e.stdout, "the line leaves the ring at %d joints\n", outside)
+		return errFindings
+	case crushing > 0:
+		fmt.Fprintf(e.stdout, "the masonry is stressed past %.0f kPa at %d joints\n", allowed, crushing)
 		return errFindings
 	case outsideThird > 0:
 		fmt.Fprintf(e.stdout, "inside the ring; outside the middle third at %d joints\n", outsideThird)

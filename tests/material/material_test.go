@@ -58,3 +58,14 @@ func TestStress(t *testing.T) {
 		t.Error("a joint of no depth")
 	}
 }
+
+func TestCharacteristicStrength(t *testing.T) {
+	// 20 N/mm2 bricks in 4 N/mm2 mortar: 0.55 x 20^0.7 x 4^0.3
+	want := 0.55 * math.Pow(20, 0.7) * math.Pow(4, 0.3) * 1000
+	if got := material.Characteristic(20000, 4000, 0.55); math.Abs(got-want) > 1e-9 {
+		t.Errorf("%v, want %v", got, want)
+	}
+	if material.Characteristic(0, 4000, 0.55) != 0 || material.Characteristic(20000, 4000, 0) != 0 {
+		t.Error("no strength from nothing")
+	}
+}

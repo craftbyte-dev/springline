@@ -49,6 +49,11 @@ type Ring struct {
 	Width      string `json:"width"`
 	Masonry    string `json:"masonry"`
 	UnitWeight string `json:"unitWeight"`
+	// Strength is the crushing strength of the masonry, over its table value; or it
+	// may be worked out from the strengths of the units and the mortar.
+	Strength       string `json:"strength"`
+	UnitStrength   string `json:"unitStrength"`
+	MortarStrength string `json:"mortarStrength"`
 }
 
 // Fill is what lies over the ring.
@@ -188,6 +193,23 @@ func (f File) Build() (Bridge, error) {
 	ring, err := arch.NewRing(shape, thickness, width, gamma)
 	if err != nil {
 		return Bridge{}, fail("ring", "%v", err)
+	}
+	if f.Ring.UnitStrength != "" || f.Ring.MortarStrength != "" {
+		unit, err := quantity("ring.unitStrength", f.Ring.UnitStrength, units.Pressure, 0, true)
+		if err != nil {
+			return Bridge{}, err
+		}
+		mortar, err := quantity("ring.mortarStrength", f.Ring.MortarStrength, units.Pressure, 0, true)
+		if err != nil {
+			return Bridge{}, err
+		}
+		masonry.Strength = material.Characteristic(unit, mortar, 0.55)
+	}
+	if masonry.Strength, err = quantity("ring.strength", f.Ring.Strength, units.Pressure, masonry.Strength, false); err != nil {
+		return Bridge{}, err
+	}
+	if !(masonry.Strength > 0) {
+		return Bridge{}, fail("ring.strength", "the masonry must have some strength")
 	}
 	b := Bridge{Name: orDefault(f.Name, "arch"), Shape: shape, Masonry: masonry, Fill: fill}
 	depth, err := quantity("fill.depth", f.Fill.Depth, units.Length, 0, false)

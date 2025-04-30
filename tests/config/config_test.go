@@ -114,3 +114,24 @@ func TestReadingFromDisk(t *testing.T) {
 		t.Errorf("a missing file: %v", err)
 	}
 }
+
+func TestStrengthFromUnitsAndMortar(t *testing.T) {
+	text := strings.Replace(millLane, `"masonry": "sandstone"`, `"masonry": "engineering brick", "unitStrength": "50 N/mm2", "mortarStrength": "5 N/mm2"`, 1)
+	b, err := config.Parse([]byte(text), "b.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := 0.55 * math.Pow(50, 0.7) * math.Pow(5, 0.3) * 1000; math.Abs(b.Masonry.Strength-want) > 1e-6 {
+		t.Errorf("%v, want %v", b.Masonry.Strength, want)
+	}
+	given := strings.Replace(millLane, `"masonry": "sandstone"`, `"masonry": "sandstone", "strength": "12 MPa"`, 1)
+	if b, _ := config.Parse([]byte(given), "b.json"); b.Masonry.Strength != 12000 {
+		t.Errorf("given strength %v", b.Masonry.Strength)
+	}
+	for _, bad := range []string{`"unitStrength": "50 N/mm2"`, `"mortarStrength": "5 N/mm2"`, `"unitStrength": "hard", "mortarStrength": "5 N/mm2"`} {
+		text := strings.Replace(millLane, `"masonry": "sandstone"`, `"masonry": "sandstone", `+bad, 1)
+		if _, err := config.Parse([]byte(text), "b.json"); !errors.Is(err, config.ErrConfig) {
+			t.Errorf("%s: %v", bad, err)
+		}
+	}
+}

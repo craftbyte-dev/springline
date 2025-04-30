@@ -5,6 +5,7 @@ package material
 
 import (
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 )
@@ -123,4 +124,15 @@ func Stress(thrust, depth, eccentricity float64) (mean, peak float64) {
 		return mean, 0
 	}
 	return mean, 2 * thrust / bearing
+}
+
+// Characteristic is the compressive strength of masonry from the strength of its units
+// and of its mortar, both in kPa, in the form Eurocode 6 gives: K fb^0.7 fm^0.3, with the
+// strengths in N/mm2 and K about 0.55 for solid units in general purpose mortar.
+func Characteristic(unit, mortar, k float64) float64 {
+	if unit <= 0 || mortar <= 0 || k <= 0 {
+		return 0
+	}
+	fb, fm := unit/1000, mortar/1000
+	return k * math.Pow(fb, 0.7) * math.Pow(fm, 0.3) * 1000
 }
