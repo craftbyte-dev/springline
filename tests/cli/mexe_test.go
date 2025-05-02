@@ -41,3 +41,25 @@ func TestMexeFromTheFile(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+func TestMexeOnASkew(t *testing.T) {
+	skewed := func(angle string) string {
+		return strings.Replace(millLane, `"rise": "2 m"`, `"rise": "2 m", "skew": "`+angle+`"`, 1)
+	}
+	square := run("mexe", bridgeFile(t, millLane))
+	steep := run("mexe", bridgeFile(t, skewed("35")))
+	if steep.code != cli.OK || !strings.Contains(steep.out, "the span is taken along the road, 8.000 m square") || steep.out == square.out {
+		t.Errorf("%+v", steep)
+	}
+	if !strings.Contains(steep.out, "9.766 m") {
+		t.Errorf("the skew span of 8 m at 35 degrees: %s", steep.out)
+	}
+	slight := run("mexe", bridgeFile(t, skewed("8")))
+	if !strings.Contains(slight.out, "slight enough to take the square span") {
+		t.Errorf("%+v", slight)
+	}
+	report := run("report", "--axle", "1t", bridgeFile(t, skewed("35")))
+	if !strings.Contains(report.out, "skewed 35.0°; the ring is analysed on the square span") {
+		t.Errorf("%+v", report)
+	}
+}

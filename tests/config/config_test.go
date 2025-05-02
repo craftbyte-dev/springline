@@ -135,3 +135,25 @@ func TestStrengthFromUnitsAndMortar(t *testing.T) {
 		}
 	}
 }
+
+func TestSkewArches(t *testing.T) {
+	skewed := func(angle string) string {
+		return strings.Replace(millLane, `"rise": "2 m"`, `"rise": "2 m", "skew": "`+angle+`"`, 1)
+	}
+	b, err := config.Parse([]byte(skewed("30 deg")), "b.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !near(b.Skew, 30) || math.Abs(b.SkewSpan()-8/math.Cos(math.Pi/6)) > 1e-9 || b.MexeSpan() != b.SkewSpan() || b.Mexe.Span != b.SkewSpan() {
+		t.Errorf("skew %v, span on the skew %v, MEXE span %v", b.Skew, b.SkewSpan(), b.Mexe.Span)
+	}
+	slight, _ := config.Parse([]byte(skewed("10")), "b.json")
+	if slight.MexeSpan() != 8 {
+		t.Errorf("a slight skew keeps the square span: %v", slight.MexeSpan())
+	}
+	for _, bad := range []string{"70", "-5", "oblique"} {
+		if _, err := config.Parse([]byte(skewed(bad)), "b.json"); !errors.Is(err, config.ErrConfig) || !strings.Contains(err.Error(), "arch.skew") {
+			t.Errorf("%s: %v", bad, err)
+		}
+	}
+}

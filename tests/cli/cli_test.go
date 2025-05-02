@@ -99,3 +99,10 @@ func TestRingMistakes(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+func TestRingOfASkewArch(t *testing.T) {
+	r := run("ring", bridgeFile(t, strings.Replace(millLane, `"rise": "2 m"`, `"rise": "2 m", "skew": "20"`, 1)))
+	if r.code != cli.OK || !strings.Contains(r.out, "skew") || !strings.Contains(r.out, "20.0°") || !strings.Contains(r.out, "8.513 m along the road") {
+		t.Errorf("%+v", r)
+	}
+}

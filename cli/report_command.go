@@ -43,6 +43,9 @@ func reportCommand(e env, args []string) error {
 	fmt.Fprintf(e.stdout, "%s\n%s\n", b.Name, strings.Repeat("=", len(b.Name)))
 	fmt.Fprintf(e.stdout, "%s arch, %s span rising %s, ring %s (1 in %.0f)\n",
 		s.Kind, units.Metres(s.Span), units.Metres(s.Rise), units.Millimetres(r.Thickness), 1/r.ThicknessRatio())
+	if b.Skew > 0 {
+		fmt.Fprintf(e.stdout, "skewed %s; the ring is analysed on the square span\n", units.Degrees(b.Skew))
+	}
 
 	ring, err := ringLoads(b, nil, 1)
 	if err != nil {

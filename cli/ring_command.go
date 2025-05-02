@@ -37,6 +37,9 @@ func ringCommand(e env, args []string) error {
 	fmt.Fprintf(w, "%s\n", b.Name)
 	fmt.Fprintf(w, "shape\t%s\n", s.Kind)
 	fmt.Fprintf(w, "span\t%s\n", units.Metres(s.Span))
+	if b.Skew > 0 {
+		fmt.Fprintf(w, "skew\t%s\t%s along the road\n", units.Degrees(b.Skew), units.Metres(b.SkewSpan()))
+	}
 	fmt.Fprintf(w, "rise\t%s\t1 in %.1f of the span\n", units.Metres(s.Rise), s.Span/s.Rise)
 	if s.Radius > 0 && s.Kind != "catenary" {
 		fmt.Fprintf(w, "radius\t%s\n", units.Metres(s.Radius))

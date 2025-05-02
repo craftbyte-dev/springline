@@ -4,6 +4,8 @@ package config
 // and the inputs of the MEXE assessment.
 
 import (
+	"math"
+
 	"github.com/craftbyte-dev/springline/abutment"
 	"github.com/craftbyte-dev/springline/material"
 	"github.com/craftbyte-dev/springline/mexe"
@@ -82,7 +84,7 @@ func (f File) abutment() (*abutment.Abutment, error) {
 func (f File) mexe(b Bridge, depth float64) (mexe.Arch, error) {
 	quarter, _ := b.Shape.HeightAt(b.Shape.Span / 4)
 	a := mexe.Arch{
-		Span: b.Shape.Span, RiseCrown: b.Shape.Rise, RiseQuarter: quarter,
+		Span: b.MexeSpan(), RiseCrown: b.Shape.Rise, RiseQuarter: quarter,
 		Ring: b.Loads.Ring.Thickness, Fill: depth,
 		Barrel: barrelFactors[b.Masonry.Name], FillFactor: fillFactors[b.Fill.Name],
 		Condition: 1, Joints: mexe.Joints{Width: 0.01, Mortar: "fair"},
@@ -109,4 +111,16 @@ func (f File) mexe(b Bridge, depth float64) (mexe.Arch, error) {
 	}
 	a.Joints.Mortar = orDefault(m.Joints.Mortar, "fair")
 	return a, nil
+}
+
+// SkewSpan is the span measured along the road, across a skewed arch.
+func (b Bridge) SkewSpan() float64 { return b.Shape.Span / math.Cos(units.Radians(b.Skew)) }
+
+// MexeSpan is the span the MEXE method takes: the square span, or the span on the skew
+// once the skew passes 15 degrees, which errs on the side of safety.
+func (b Bridge) MexeSpan() float64 {
+	if b.Skew > 15 {
+		return b.SkewSpan()
+	}
+	return b.Shape.Span
 }

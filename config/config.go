@@ -41,6 +41,8 @@ type Arch struct {
 	Span   string `json:"span"`
 	Rise   string `json:"rise"`
 	Radius string `json:"radius"`
+	// Skew is the angle between the road and the square across the span.
+	Skew string `json:"skew"`
 }
 
 // Ring is the masonry of the ring.
@@ -83,6 +85,8 @@ type Bridge struct {
 	EffectiveWidth float64
 	// Mexe is the bridge as the MEXE method sees it.
 	Mexe mexe.Arch
+	// Skew is the angle of skew in degrees; the ring is analysed on the square span.
+	Skew float64
 	// Abutment is nil when the file describes none.
 	Abutment *abutment.Abutment
 }
@@ -211,7 +215,14 @@ func (f File) Build() (Bridge, error) {
 	if !(masonry.Strength > 0) {
 		return Bridge{}, fail("ring.strength", "the masonry must have some strength")
 	}
-	b := Bridge{Name: orDefault(f.Name, "arch"), Shape: shape, Masonry: masonry, Fill: fill}
+	skew, err := quantity("arch.skew", f.Arch.Skew, units.Angle, 0, false)
+	if err != nil {
+		return Bridge{}, err
+	}
+	if skew < 0 || skew >= 60 {
+		return Bridge{}, fail("arch.skew", "a skew of %g degrees; an arch skewed past 60 needs more than a square analysis", skew)
+	}
+	b := Bridge{Name: orDefault(f.Name, "arch"), Shape: shape, Masonry: masonry, Fill: fill, Skew: skew}
 	depth, err := quantity("fill.depth", f.Fill.Depth, units.Length, 0, false)
 	if err != nil {
 		return Bridge{}, err

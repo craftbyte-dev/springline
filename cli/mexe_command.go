@@ -36,6 +36,11 @@ func mexeCommand(e env, args []string) error {
 	fmt.Fprintf(e.stdout, "%s\n", b.Name)
 	w := tabwriter.NewWriter(e.stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(w, "span, ring, fill\t%s, %s, %s\n", units.Metres(a.Span), units.Millimetres(a.Ring), units.Millimetres(a.Fill))
+	if b.Skew > 15 {
+		fmt.Fprintf(w, "skew\t%s\tthe span is taken along the road, %s square\n", units.Degrees(b.Skew), units.Metres(b.Shape.Span))
+	} else if b.Skew > 0 {
+		fmt.Fprintf(w, "skew\t%s\tslight enough to take the square span\n", units.Degrees(b.Skew))
+	}
 	fmt.Fprintf(w, "rise at crown and quarter\t%s, %s\n", units.Metres(a.RiseCrown), units.Metres(a.RiseQuarter))
 	fmt.Fprintf(w, "provisional axle load\t%.1f t\n", r.Provisional)
 	fmt.Fprintf(w, "span and rise factor\t%.2f\n", r.SpanRise)
