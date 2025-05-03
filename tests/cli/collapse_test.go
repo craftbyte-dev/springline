@@ -1,6 +1,7 @@
 package cli_test
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -60,5 +61,26 @@ func TestSeparatedRingsAreWeaker(t *testing.T) {
 	}
 	if r := run("collapse", "--separated", "0", path); r.code != cli.Usage {
 		t.Errorf("%+v", r)
+	}
+}
+
+func TestBackingStrengthensTheRing(t *testing.T) {
+	factor := func(text string) float64 {
+		r := run("collapse", "--json", "--step", "0.5", bridgeFile(t, text))
+		var out struct {
+			Factor float64 `json:"factor"`
+		}
+		if err := json.Unmarshal([]byte(r.out), &out); err != nil {
+			t.Fatalf("%v: %s %s", err, r.out, r.err)
+		}
+		return out.Factor
+	}
+	backed := strings.Replace(millLane, `"surfacing": "100 mm"`, `"surfacing": "100 mm", "backing": "1.2 m"`, 1)
+	if plain, solid := factor(millLane), factor(backed); !(solid > plain) {
+		t.Errorf("solid haunches fail at %v, loose fill at %v", solid, plain)
+	}
+	r := run("ring", bridgeFile(t, backed))
+	if !strings.Contains(r.out, "solid to 1.200 m above the springings") {
+		t.Errorf("%s", r.out)
 	}
 }

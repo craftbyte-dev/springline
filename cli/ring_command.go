@@ -49,6 +49,9 @@ func ringCommand(e env, args []string) error {
 	fmt.Fprintf(w, "masonry\t%s\t%.1f kN/m3\n", b.Masonry.Name, r.UnitWeight)
 	fmt.Fprintf(w, "soffit\t%s long\n", units.Metres(s.Length()))
 	fmt.Fprintf(w, "road\t%s above the springings\n", units.Metres(b.Loads.RoadLevel()))
+	if b.Loads.Backing > 0 {
+		fmt.Fprintf(w, "backing\tsolid to %s above the springings\t%.1f kN/m3\n", units.Metres(b.Loads.Backing), b.Loads.BackingWeight)
+	}
 	fmt.Fprintf(w, "ring weight\t%s\t%s\n", units.Kilonewtons(r.Weight()), units.Tonnes(r.Weight()))
 	whole := loads.Total(dead) * r.Width
 	fmt.Fprintf(w, "with fill\t%s\t%s\n", units.Kilonewtons(whole), units.Tonnes(whole))

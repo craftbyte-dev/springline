@@ -157,3 +157,15 @@ func TestSkewArches(t *testing.T) {
 		}
 	}
 }
+
+func TestBackingFromTheFile(t *testing.T) {
+	text := strings.Replace(millLane, `"surfacing": "100 mm"`, `"surfacing": "100 mm", "backing": "1.5 m"`, 1)
+	b, err := config.Parse([]byte(text), "b.json")
+	if err != nil || !near(b.Loads.Backing, 1.5) || b.Loads.BackingWeight != 23 {
+		t.Errorf("%+v %v", b.Loads, err)
+	}
+	bad := strings.Replace(millLane, `"surfacing": "100 mm"`, `"surfacing": "100 mm", "backing": "solid"`, 1)
+	if _, err := config.Parse([]byte(bad), "b.json"); !errors.Is(err, config.ErrConfig) || !strings.Contains(err.Error(), "fill.backing") {
+		t.Errorf("%v", err)
+	}
+}

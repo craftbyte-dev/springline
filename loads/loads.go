@@ -38,6 +38,10 @@ type Bridge struct {
 	SurfacingWeight float64
 	// Dispersal is the angle from the vertical a wheel load spreads at through the fill.
 	Dispersal float64
+	// Backing is the height above the springings to which the haunches are filled with
+	// solid masonry, weighing BackingWeight in kN/m3, instead of loose fill.
+	Backing       float64
+	BackingWeight float64
 	// Share is the part of the fill and the traffic this ring carries: one for a ring
 	// that is whole, less for one of several rings that have come apart.
 	Share float64
@@ -76,6 +80,8 @@ func (b Bridge) Check() error {
 		return fmt.Errorf("%w: the fill at the crown cannot be %g m deep", ErrLoad, b.FillAtCrown)
 	case b.Surfacing < 0 || b.Surfacing > b.FillAtCrown:
 		return fmt.Errorf("%w: the surfacing of %g m must lie within the %g m over the crown", ErrLoad, b.Surfacing, b.FillAtCrown)
+	case b.Backing < 0 || b.BackingWeight < 0 || (b.Backing > 0 && b.BackingWeight == 0):
+		return fmt.Errorf("%w: backing to %g m must have a weight, not %g kN/m3", ErrLoad, b.Backing, b.BackingWeight)
 	case b.FillWeight < 0 || b.SurfacingWeight < 0:
 		return fmt.Errorf("%w: fill and surfacing cannot weigh less than nothing", ErrLoad)
 	case b.Share < 0 || b.Share > 1:
@@ -138,9 +144,13 @@ func (b Bridge) Dead() ([]Load, error) {
 		var fill, moment float64
 		for k := 0; k < steps; k++ {
 			x := x0 + (x1-x0)*(float64(k)+0.5)/steps
-			depth := math.Max(0, road-b.extradosHeight(v, x))
+			back := b.extradosHeight(v, x)
+			depth := math.Max(0, road-back)
 			surf := math.Min(depth, b.Surfacing)
-			w := ((depth-surf)*b.FillWeight + surf*b.SurfacingWeight) * (x1 - x0) / steps * b.share()
+			// below the backing's level the haunch is solid masonry, above it fill
+			solid := math.Max(0, math.Min(b.Backing, road-surf)-back)
+			loose := depth - surf - solid
+			w := (loose*b.FillWeight + solid*b.BackingWeight + surf*b.SurfacingWeight) * (x1 - x0) / steps * b.share()
 			fill += w
 			moment += w * x
 		}

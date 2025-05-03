@@ -66,6 +66,8 @@ type Fill struct {
 	Surfacing  string `json:"surfacing"`
 	Road       string `json:"road"`
 	Dispersal  string `json:"dispersal"`
+	// Backing is the height above the springings the haunches are built up solid to.
+	Backing string `json:"backing"`
 }
 
 // Analysis is how the ring is to be analysed.
@@ -243,6 +245,10 @@ func (f File) Build() (Bridge, error) {
 	if err != nil {
 		return Bridge{}, err
 	}
+	backing, err := quantity("fill.backing", f.Fill.Backing, units.Length, 0, false)
+	if err != nil {
+		return Bridge{}, err
+	}
 	pieces := f.Analysis.Voussoirs
 	if pieces == 0 {
 		pieces = 24
@@ -250,6 +256,7 @@ func (f File) Build() (Bridge, error) {
 	b.Loads = loads.Bridge{
 		Ring: ring, Voussoirs: pieces, FillAtCrown: depth, FillWeight: fillWeight,
 		Surfacing: surfacing, SurfacingWeight: roadWeight, Dispersal: dispersal,
+		Backing: backing, BackingWeight: gamma,
 	}
 	if err := b.Loads.Check(); err != nil {
 		return Bridge{}, fail("fill", "%v", err)

@@ -177,3 +177,30 @@ func TestSeparatedRings(t *testing.T) {
 		t.Error("a share above one")
 	}
 }
+
+func TestHaunchBacking(t *testing.T) {
+	b := bridge(t)
+	plain, _ := b.Dead()
+	b.Backing, b.BackingWeight = 1.2, 22
+	backed, err := b.Dead()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the haunches are heavier, the crown no different
+	if !(backed[0].V > plain[0].V) {
+		t.Errorf("springing %v against %v", backed[0].V, plain[0].V)
+	}
+	if !near(backed[10].V, plain[10].V, 1e-9) {
+		t.Errorf("crown %v against %v", backed[10].V, plain[10].V)
+	}
+	// backing as heavy as the fill changes nothing
+	b.BackingWeight = b.FillWeight
+	same, _ := b.Dead()
+	if !near(loads.Total(same), loads.Total(plain), 1e-9) {
+		t.Errorf("%v against %v", loads.Total(same), loads.Total(plain))
+	}
+	b.BackingWeight = 0
+	if _, err := b.Dead(); !errors.Is(err, loads.ErrLoad) {
+		t.Error("backing of no weight")
+	}
+}
