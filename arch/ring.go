@@ -112,3 +112,47 @@ func (r Ring) Weight() float64 { return r.Area() * r.Width * r.UnitWeight }
 // ThicknessRatio is the ring's thickness over its span, the first figure a builder
 // looks at: about one in twenty for a road bridge of stone.
 func (r Ring) ThicknessRatio() float64 { return r.Thickness / r.Shape.Span }
+
+// Ordinate is one line of a setting out table: the heights of the soffit and the back of
+// the ring at a distance along the span.
+type Ordinate struct {
+	X, Soffit, Back float64
+}
+
+// SetOut gives the ordinates every `step` metres from the left springing, and at the
+// right springing, for the carpenter building the centering and the mason checking the
+// ring.
+func (r Ring) SetOut(step float64) []Ordinate {
+	if !(step > 0) {
+		step = r.Shape.Span / 10
+	}
+	var out []Ordinate
+	for x := 0.0; ; x += step {
+		if x > r.Shape.Span-1e-9 {
+			x = r.Shape.Span
+		}
+		soffit, _ := r.Shape.HeightAt(x)
+		out = append(out, Ordinate{X: x, Soffit: soffit, Back: r.backAt(x)})
+		if x >= r.Shape.Span {
+			return out
+		}
+	}
+}
+
+// backAt is the height of the ring's back above x. The back runs left to right over
+// each half of the ring, so the point over x is found by halving on that half.
+func (r Ring) backAt(x float64) float64 {
+	lo, hi := 0.0, 0.5
+	if x > r.Shape.Span/2 {
+		lo, hi = 0.5, 1
+	}
+	for i := 0; i < 80; i++ {
+		mid := (lo + hi) / 2
+		if r.Shape.Extrados(mid, r.Thickness).X < x {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	return r.Shape.Extrados((lo+hi)/2, r.Thickness).Y
+}
