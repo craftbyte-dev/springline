@@ -46,6 +46,13 @@ func reportCommand(e env, args []string) error {
 	if b.Skew > 0 {
 		fmt.Fprintf(e.stdout, "skewed %s; the ring is analysed on the square span\n", units.Degrees(b.Skew))
 	}
+	if b.MortarLoss > 0 {
+		fmt.Fprintf(e.stdout, "mortar lost %s deep at the soffit; the ring analysed is %s\n",
+			units.Millimetres(b.MortarLoss), units.Millimetres(r.Thickness))
+		if b.MortarLoss > r.Thickness/10 {
+			wanting = append(wanting, fmt.Sprintf("%s of mortar lost needs repointing", units.Millimetres(b.MortarLoss)))
+		}
+	}
 
 	ring, err := ringLoads(b, nil, 1)
 	if err != nil {

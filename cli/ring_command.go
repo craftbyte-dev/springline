@@ -45,6 +45,9 @@ func ringCommand(e env, args []string) error {
 		fmt.Fprintf(w, "radius\t%s\n", units.Metres(s.Radius))
 	}
 	fmt.Fprintf(w, "ring\t%s\t1 in %.0f of the span\n", units.Millimetres(r.Thickness), 1/r.ThicknessRatio())
+	if b.MortarLoss > 0 {
+		fmt.Fprintf(w, "mortar lost\t%s at the soffit\tthe ring above it is analysed\n", units.Millimetres(b.MortarLoss))
+	}
 	fmt.Fprintf(w, "barrel\t%s wide\n", units.Metres(r.Width))
 	fmt.Fprintf(w, "masonry\t%s\t%.1f kN/m3\n", b.Masonry.Name, r.UnitWeight)
 	fmt.Fprintf(w, "soffit\t%s long\n", units.Metres(s.Length()))

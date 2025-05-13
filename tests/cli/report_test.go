@@ -31,3 +31,15 @@ func TestReport(t *testing.T) {
 		}
 	}
 }
+
+func TestReportOfAWornRing(t *testing.T) {
+	worn := strings.Replace(millLane, `"masonry": "sandstone"`, `"masonry": "sandstone", "mortarLoss": "60 mm"`, 1)
+	r := run("report", "--axle", "1t", bridgeFile(t, worn))
+	if r.code != cli.Findings || !strings.Contains(r.out, "mortar lost 60 mm deep at the soffit; the ring analysed is 390 mm") || !strings.Contains(r.out, "60 mm of mortar lost needs repointing") {
+		t.Errorf("%+v", r)
+	}
+	slight := strings.Replace(millLane, `"masonry": "sandstone"`, `"masonry": "sandstone", "mortarLoss": "10 mm"`, 1)
+	if r := run("report", "--axle", "1t", bridgeFile(t, slight)); r.code != cli.OK {
+		t.Errorf("%+v", r)
+	}
+}

@@ -84,3 +84,23 @@ func TestBackingStrengthensTheRing(t *testing.T) {
 		t.Errorf("%s", r.out)
 	}
 }
+
+func TestMortarLossWeakensTheRing(t *testing.T) {
+	factor := func(text string) float64 {
+		r := run("collapse", "--json", "--step", "0.5", bridgeFile(t, text))
+		var out struct {
+			Factor float64 `json:"factor"`
+		}
+		if err := json.Unmarshal([]byte(r.out), &out); err != nil {
+			t.Fatalf("%v: %s", err, r.err)
+		}
+		return out.Factor
+	}
+	lost := strings.Replace(millLane, `"masonry": "sandstone"`, `"masonry": "sandstone", "mortarLoss": "75 mm"`, 1)
+	if whole, worn := factor(millLane), factor(lost); !(worn < whole) {
+		t.Errorf("worn %v, whole %v", worn, whole)
+	}
+	if r := run("ring", bridgeFile(t, lost)); !strings.Contains(r.out, "75 mm at the soffit") {
+		t.Errorf("%s", r.out)
+	}
+}

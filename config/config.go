@@ -53,7 +53,10 @@ type Ring struct {
 	UnitWeight string `json:"unitWeight"`
 	// Strength is the crushing strength of the masonry, over its table value; or it
 	// may be worked out from the strengths of the units and the mortar.
-	Strength       string `json:"strength"`
+	Strength string `json:"strength"`
+	// MortarLoss is how deep the mortar has gone from the joints at the soffit; the
+	// ring bears on what is left behind it.
+	MortarLoss     string `json:"mortarLoss"`
 	UnitStrength   string `json:"unitStrength"`
 	MortarStrength string `json:"mortarStrength"`
 }
@@ -85,6 +88,9 @@ type Bridge struct {
 	Loads   loads.Bridge
 	// EffectiveWidth is the width of barrel taken to carry one axle, m.
 	EffectiveWidth float64
+	// MortarLoss is the depth of mortar lost at the soffit, m; the ring analysed is that
+	// much thinner, the road where it was.
+	MortarLoss float64
 	// Mexe is the bridge as the MEXE method sees it.
 	Mexe mexe.Arch
 	// Skew is the angle of skew in degrees; the ring is analysed on the square span.
@@ -184,10 +190,20 @@ func (f File) Build() (Bridge, error) {
 	if err != nil {
 		return Bridge{}, fail("fill.material", "%v", err)
 	}
-	thickness, err := quantity("ring.thickness", f.Ring.Thickness, units.Length, 0, true)
+	built, err := quantity("ring.thickness", f.Ring.Thickness, units.Length, 0, true)
 	if err != nil {
 		return Bridge{}, err
 	}
+	loss, err := quantity("ring.mortarLoss", f.Ring.MortarLoss, units.Length, 0, false)
+	if err != nil {
+		return Bridge{}, err
+	}
+	if loss < 0 || (built > 0 && loss >= built/2) {
+		return Bridge{}, fail("ring.mortarLoss", "%g m of a %g m ring", loss, built)
+	}
+	// the ring that carries load is what is left above the lost mortar, on an intrados
+	// that much higher: the analysis takes it as thinner by the loss
+	thickness := built - loss
 	width, err := quantity("ring.width", f.Ring.Width, units.Length, 1, false)
 	if err != nil {
 		return Bridge{}, err
@@ -224,7 +240,7 @@ func (f File) Build() (Bridge, error) {
 	if skew < 0 || skew >= 60 {
 		return Bridge{}, fail("arch.skew", "a skew of %g degrees; an arch skewed past 60 needs more than a square analysis", skew)
 	}
-	b := Bridge{Name: orDefault(f.Name, "arch"), Shape: shape, Masonry: masonry, Fill: fill, Skew: skew}
+	b := Bridge{Name: orDefault(f.Name, "arch"), Shape: shape, Masonry: masonry, Fill: fill, Skew: skew, MortarLoss: loss}
 	depth, err := quantity("fill.depth", f.Fill.Depth, units.Length, 0, false)
 	if err != nil {
 		return Bridge{}, err
@@ -254,7 +270,7 @@ func (f File) Build() (Bridge, error) {
 		pieces = 24
 	}
 	b.Loads = loads.Bridge{
-		Ring: ring, Voussoirs: pieces, FillAtCrown: depth, FillWeight: fillWeight,
+		Ring: ring, Voussoirs: pieces, FillAtCrown: depth + loss, FillWeight: fillWeight,
 		Surfacing: surfacing, SurfacingWeight: roadWeight, Dispersal: dispersal,
 		Backing: backing, BackingWeight: gamma,
 	}

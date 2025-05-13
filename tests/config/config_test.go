@@ -169,3 +169,21 @@ func TestBackingFromTheFile(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+func TestMortarLoss(t *testing.T) {
+	lost := strings.Replace(millLane, `"masonry": "sandstone"`, `"masonry": "sandstone", "mortarLoss": "50 mm"`, 1)
+	b, err := config.Parse([]byte(lost), "b.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	whole, _ := config.Parse([]byte(millLane), "b.json")
+	if !near(b.Loads.Ring.Thickness, 0.4) || !near(b.MortarLoss, 0.05) || !near(b.Loads.RoadLevel(), whole.Loads.RoadLevel()) {
+		t.Errorf("ring %v, loss %v, road %v against %v", b.Loads.Ring.Thickness, b.MortarLoss, b.Loads.RoadLevel(), whole.Loads.RoadLevel())
+	}
+	for _, bad := range []string{"300 mm", "-1 mm", "deep"} {
+		text := strings.Replace(millLane, `"masonry": "sandstone"`, `"masonry": "sandstone", "mortarLoss": "`+bad+`"`, 1)
+		if _, err := config.Parse([]byte(text), "b.json"); !errors.Is(err, config.ErrConfig) || !strings.Contains(err.Error(), "ring.mortarLoss") {
+			t.Errorf("%s: %v", bad, err)
+		}
+	}
+}
