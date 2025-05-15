@@ -100,3 +100,24 @@ func (v Vehicle) Positions(span, step float64) []float64 {
 	}
 	return out
 }
+
+// Convoy is n of a vehicle in a line, each `gap` metres behind the one in front, from
+// its back axle to the next one's front axle: the worst a short span sees in a queue.
+func Convoy(v Vehicle, n int, gap float64) (Vehicle, error) {
+	if n < 1 || gap < 0 {
+		return Vehicle{}, fmt.Errorf("a convoy of %d with gaps of %g m", n, gap)
+	}
+	out := Vehicle{Name: v.Name}
+	if n > 1 {
+		out.Name = fmt.Sprintf("%d x %s", n, v.Name)
+	}
+	offset := 0.0
+	for k := 0; k < n; k++ {
+		for i, a := range v.Axles {
+			out.Axles = append(out.Axles, a)
+			out.Behind = append(out.Behind, offset+v.Behind[i])
+		}
+		offset += v.Length() + gap
+	}
+	return out, nil
+}

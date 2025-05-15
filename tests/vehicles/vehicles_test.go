@@ -54,3 +54,29 @@ func TestOnTheSpan(t *testing.T) {
 		t.Error("an axle has no length")
 	}
 }
+
+func TestConvoy(t *testing.T) {
+	v, _ := vehicles.Lookup("18t lorry")
+	c, err := vehicles.Convoy(v, 3, 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Name != "3 x 18t lorry" || len(c.Axles) != 6 || math.Abs(c.Weight()-3*v.Weight()) > 1e-9 {
+		t.Errorf("%+v", c)
+	}
+	want := []float64{0, 3, 8, 11, 16, 19}
+	for i, b := range c.Behind {
+		if math.Abs(b-want[i]) > 1e-12 {
+			t.Errorf("axle %d at %v, want %v", i, b, want[i])
+		}
+	}
+	if one, _ := vehicles.Convoy(v, 1, 5); one.Name != v.Name || len(one.Axles) != 2 {
+		t.Errorf("%+v", one)
+	}
+	if _, err := vehicles.Convoy(v, 0, 5); err == nil {
+		t.Error("an empty convoy")
+	}
+	if _, err := vehicles.Convoy(v, 2, -1); err == nil {
+		t.Error("vehicles on top of each other")
+	}
+}

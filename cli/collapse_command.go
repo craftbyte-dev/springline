@@ -14,7 +14,7 @@ import (
 func init() {
 	register("collapse", command{
 		summary: "the load that fails the ring by four hinges, rolled across the span",
-		usage:   "springline collapse [--axle LOAD | --vehicle NAME] [--step 0.25] [--required F] [--separated N] <bridge.json>",
+		usage:   "springline collapse [--axle LOAD | --vehicle NAME] [--convoy N --gap 5 m] [--step 0.25] [--required F] [--separated N] <bridge.json>",
 		run:     collapseCommand,
 	})
 }
@@ -42,6 +42,8 @@ func collapseCommand(e env, args []string) error {
 	required := fs.Float64("required", 1, "the factor the ring must reach")
 	separated := fs.Int("separated", 1, "analyse the innermost of this many rings that have come apart")
 	asJSON := fs.Bool("json", false, "write the mechanism as JSON")
+	convoy := fs.Int("convoy", 1, "this many of the vehicle in a line")
+	gapText := fs.String("gap", "5 m", "the gap between vehicles in a convoy")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -52,6 +54,13 @@ func collapseCommand(e env, args []string) error {
 	v, err := vehicleOption(*axle, *vehicle)
 	if err != nil {
 		return err
+	}
+	gap, err := units.Parse(*gapText, units.Length)
+	if err != nil {
+		return usagef("--gap: %v", err)
+	}
+	if v, err = vehicles.Convoy(v, *convoy, gap); err != nil {
+		return usagef("%v", err)
 	}
 	b, err := config.Read(path)
 	if err != nil {

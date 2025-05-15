@@ -13,7 +13,7 @@ import (
 func init() {
 	register("rate", command{
 		summary: "which lorries may cross: each one's collapse factor against the factors wanted",
-		usage:   "springline rate [--live 1.5] [--analysis 1.1] [--masonry 2.0] [--step 0.25] <bridge.json>",
+		usage:   "springline rate [--live 1.5] [--analysis 1.1] [--masonry 2.0] [--convoy N --gap 5 m] [--step 0.25] <bridge.json>",
 		run:     rateCommand,
 	})
 }
@@ -25,6 +25,8 @@ func rateCommand(e env, args []string) error {
 	fs.Float64Var(&f.Analysis, "analysis", f.Analysis, "partial factor on the analysis")
 	fs.Float64Var(&f.Masonry, "masonry", f.Masonry, "partial factor on the masonry")
 	step := fs.Float64("step", 0.25, "move the vehicles this many metres at a time")
+	convoy := fs.Int("convoy", 1, "rate each vehicle as a queue of this many")
+	gapText := fs.String("gap", "5 m", "the gap between vehicles in a queue")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -36,6 +38,10 @@ func rateCommand(e env, args []string) error {
 	if !(*step > 0) {
 		return usagef("--step must be above nought")
 	}
+	gap, err := units.Parse(*gapText, units.Length)
+	if err != nil || *convoy < 1 || gap < 0 {
+		return usagef("--convoy counts vehicles from one, --gap is a length")
+	}
 	b, err := config.Read(path)
 	if err != nil {
 		return err
@@ -44,7 +50,8 @@ func rateCommand(e env, args []string) error {
 	weights := make([]float64, len(names))
 	factors := make([]float64, len(names))
 	for i, n := range names {
-		v, _ := vehicles.Lookup(n)
+		one, _ := vehicles.Lookup(n)
+		v, _ := vehicles.Convoy(one, *convoy, gap)
 		m, _, err := collapseOf(b, v, *step)
 		if err != nil {
 			return err

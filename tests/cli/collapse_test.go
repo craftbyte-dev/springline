@@ -104,3 +104,16 @@ func TestMortarLossWeakensTheRing(t *testing.T) {
 		t.Errorf("%s", r.out)
 	}
 }
+
+func TestConvoyOnALongSpan(t *testing.T) {
+	long := strings.Replace(strings.Replace(millLane, `"span": "8 m"`, `"span": "20 m"`, 1), `"rise": "2 m"`, `"rise": "5 m"`, 1)
+	r := run("collapse", "--vehicle", "18t lorry", "--convoy", "2", "--gap", "2 m", "--step", "1", bridgeFile(t, long))
+	if r.code != cli.OK || !strings.Contains(r.out, "under a 2 x 18t lorry of 36.0 t") {
+		t.Errorf("%+v", r)
+	}
+	for _, bad := range [][]string{{"--convoy", "0"}, {"--gap", "near"}} {
+		if r := run(append(append([]string{"collapse"}, bad...), bridgeFile(t, millLane))...); r.code != cli.Usage {
+			t.Errorf("%v: %+v", bad, r)
+		}
+	}
+}

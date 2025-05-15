@@ -26,3 +26,17 @@ func TestRate(t *testing.T) {
 		}
 	}
 }
+
+func TestRateQueues(t *testing.T) {
+	long := strings.Replace(strings.Replace(millLane, `"span": "8 m"`, `"span": "16 m"`, 1), `"rise": "2 m"`, `"rise": "4 m"`, 1)
+	one := run("rate", "--step", "1", bridgeFile(t, long))
+	queue := run("rate", "--step", "1", "--convoy", "3", "--gap", "1 m", bridgeFile(t, long))
+	if one.code == cli.Usage || queue.code == cli.Usage || one.out == queue.out {
+		t.Errorf("one %+v\nqueue %+v", one, queue)
+	}
+	for _, bad := range [][]string{{"--convoy", "0"}, {"--gap", "x"}} {
+		if r := run(append(append([]string{"rate"}, bad...), bridgeFile(t, long))...); r.code != cli.Usage {
+			t.Errorf("%v: %+v", bad, r)
+		}
+	}
+}
