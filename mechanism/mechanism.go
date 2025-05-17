@@ -3,6 +3,9 @@
 // happens is found by virtual work. Every set of four joints is tried with a hinge at
 // either face, and the mechanism needing the least load is the one that forms.
 //
+// Only the two patterns of hinges that alternate between soffit and back are tried: the
+// blocks of a four hinge mechanism turn each way in turn, so its hinges alternate.
+//
 // The masonry is taken to have no strength in tension, to be strong enough in
 // compression and to have no sliding at the joints, the usual assumptions of plastic
 // analysis of masonry.
@@ -75,7 +78,9 @@ func Collapse(joints []thrust.Joint, dead, live []loads.Load) (Mechanism, error)
 		for b := a + 1; b <= n; b++ {
 			for c := b + 1; c <= n; c++ {
 				for d := c + 1; d <= n; d++ {
-					for faces := 0; faces < 16; faces++ {
+					// the hinges of a four hinge mechanism alternate between soffit and
+					// back, so only the two alternating patterns need trying
+					for _, faces := range [2]int{0b0101, 0b1010} {
 						for k, j := range [4]int{a, b, c, d} {
 							outer := faces&(1<<k) != 0
 							at := joints[j].Inner

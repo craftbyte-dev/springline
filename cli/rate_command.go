@@ -46,6 +46,9 @@ func rateCommand(e env, args []string) error {
 	if err != nil {
 		return err
 	}
+	if err := standsAlone(e, b); err != nil {
+		return err
+	}
 	names := vehicles.Names()
 	weights := make([]float64, len(names))
 	factors := make([]float64, len(names))

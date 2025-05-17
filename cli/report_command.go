@@ -63,6 +63,11 @@ func reportCommand(e env, args []string) error {
 		return err
 	}
 	fmt.Fprintf(e.stdout, "dead load: geometric factor of safety %.2f\n", gf)
+	if gf < 1 {
+		fmt.Fprintln(e.stdout, "the ring cannot stand under its own weight; nothing more is worth working out")
+		fmt.Fprintln(e.stdout, "found wanting:\n  no line of thrust fits in the ring under the dead load")
+		return errFindings
+	}
 	if gf < 2 {
 		wanting = append(wanting, fmt.Sprintf("a geometric factor of %.2f is below 2", gf))
 	}

@@ -19,6 +19,20 @@ func init() {
 	})
 }
 
+// standsAlone says so and returns errFindings when the ring cannot hold up its own
+// weight: such a ring has no collapse load to speak of.
+func standsAlone(e env, b config.Bridge) error {
+	dead, err := ringLoads(b, nil, 1)
+	if err != nil {
+		return err
+	}
+	if _, gf, err := dead.Safest(); err != nil || gf < 1 {
+		fmt.Fprintf(e.stdout, "%s cannot stand under its own weight: no line of thrust fits in the ring (factor %.2f)\n", b.Name, gf)
+		return errFindings
+	}
+	return nil
+}
+
 // collapseOf rolls the vehicle over the bridge and finds the mechanism needing the
 // least multiple of it.
 func collapseOf(b config.Bridge, v vehicles.Vehicle, step float64) (mechanism.Mechanism, float64, error) {
@@ -76,6 +90,9 @@ func collapseCommand(e env, args []string) error {
 		if !*asJSON {
 			fmt.Fprintf(e.stdout, "the innermost of %d rings apart, %s thick\n", *separated, units.Millimetres(b.Loads.Ring.Thickness))
 		}
+	}
+	if err := standsAlone(e, b); err != nil {
+		return err
 	}
 	m, at, err := collapseOf(b, v, *step)
 	if err != nil {

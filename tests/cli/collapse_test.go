@@ -117,3 +117,30 @@ func TestConvoyOnALongSpan(t *testing.T) {
 		}
 	}
 }
+
+func TestARingThatCannotStand(t *testing.T) {
+	flat := `{"name": "Flat Arch", "arch": {"shape": "three-centred", "span": "10 m", "rise": "3 m"},
+	  "ring": {"thickness": "420 mm", "width": "5 m"}, "fill": {"depth": "450 mm", "surfacing": "100 mm"}}`
+	r := run("collapse", "--step", "1", bridgeFile(t, flat))
+	if r.code != cli.Findings || !strings.Contains(r.out, "Flat Arch cannot stand under its own weight") {
+		t.Errorf("%+v", r)
+	}
+	// solid haunches barely help a flat crown; a thicker ring does
+	thick := strings.Replace(flat, `"thickness": "420 mm"`, `"thickness": "700 mm"`, 1)
+	if r := run("collapse", "--step", "1", bridgeFile(t, thick)); r.code != cli.OK || strings.Contains(r.out, "cannot stand") {
+		t.Errorf("a thicker ring: %+v", r)
+	}
+}
+
+func TestRatingAndReportingARingThatCannotStand(t *testing.T) {
+	flat := `{"name": "Flat Arch", "arch": {"shape": "three-centred", "span": "10 m", "rise": "3 m"},
+	  "ring": {"thickness": "420 mm", "width": "5 m"}, "fill": {"depth": "450 mm", "surfacing": "100 mm"}}`
+	path := bridgeFile(t, flat)
+	if r := run("rate", "--step", "1", path); r.code != cli.Findings || !strings.Contains(r.out, "cannot stand under its own weight") {
+		t.Errorf("rate: %+v", r)
+	}
+	r := run("report", path)
+	if r.code != cli.Findings || !strings.Contains(r.out, "nothing more is worth working out") || strings.Contains(r.out, "MEXE:") {
+		t.Errorf("report: %+v", r)
+	}
+}
