@@ -95,13 +95,17 @@ func overview() string {
 	for _, n := range names {
 		fmt.Fprintf(&b, "  %-10s %s\n", n, commands[n].summary)
 	}
-	b.WriteString("\nspringline help <command> shows a command's options.\n")
+	b.WriteString("\nspringline help <command> shows a command's options; springline help files the bridge file.\n")
 	return b.String()
 }
 
 func help(e env, rest []string) int {
 	if len(rest) == 0 {
 		fmt.Fprint(e.stdout, overview())
+		return OK
+	}
+	if rest[0] == "files" {
+		fmt.Fprint(e.stdout, filesHelp)
 		return OK
 	}
 	c, ok := commands[rest[0]]
