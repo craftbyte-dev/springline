@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/csv"
 	"encoding/json"
 	"math"
 
@@ -84,4 +85,13 @@ func collapseJSON(name string, v vehicles.Vehicle, m mechanism.Mechanism, at flo
 		out.Hinges = append(out.Hinges, hingeJSON{Joint: h.Joint, Face: face, X: h.At.X, Y: h.At.Y})
 	}
 	return out
+}
+
+// writeCSV writes rows of cells as CSV.
+func writeCSV(e env, rows [][]string) error {
+	w := csv.NewWriter(e.stdout)
+	if err := w.WriteAll(rows); err != nil {
+		return err
+	}
+	return w.Error()
 }

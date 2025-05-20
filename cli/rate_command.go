@@ -27,6 +27,7 @@ func rateCommand(e env, args []string) error {
 	step := fs.Float64("step", 0.25, "move the vehicles this many metres at a time")
 	convoy := fs.Int("convoy", 1, "rate each vehicle as a queue of this many")
 	gapText := fs.String("gap", "5 m", "the gap between vehicles in a queue")
+	asCSV := fs.Bool("csv", false, "write the table as CSV")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -62,6 +63,13 @@ func rateCommand(e env, args []string) error {
 		weights[i], factors[i] = v.Weight(), m.Factor
 	}
 	rs, _ := rating.Rate(names, weights, factors, f)
+	if *asCSV {
+		rows := [][]string{{"vehicle", "weight t", "collapse factor", "allowed"}}
+		for _, r := range rs {
+			rows = append(rows, []string{r.Vehicle, fmt.Sprintf("%.1f", r.Weight/units.Gravity), fmt.Sprintf("%.3f", r.Factor), fmt.Sprint(r.Allowed)})
+		}
+		return writeCSV(e, rows)
+	}
 	fmt.Fprintf(e.stdout, "%s: a vehicle crosses when the ring fails at %.2f times it or more\n", b.Name, need)
 	w := tabwriter.NewWriter(e.stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(w, "vehicle\tweight\tcollapse factor\t\t")

@@ -23,6 +23,7 @@ func spandrelCommand(e env, args []string) error {
 	thick := fs.String("thickness", "600 mm", "thickness of the spandrel walls")
 	surcharge := fs.String("surcharge", "10 kPa", "pressure of traffic on the road")
 	wanted := fs.Float64("wanted", 2, "the margin wanted against overturning")
+	asCSV := fs.Bool("csv", false, "write the sections as CSV")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -55,6 +56,13 @@ func spandrelCommand(e env, args []string) error {
 	ss, err := wall.Along(xs, depths)
 	if err != nil {
 		return err
+	}
+	if *asCSV {
+		rows := [][]string{{"at m", "wall high m", "push kN/m", "overturning", "sliding"}}
+		for _, s := range ss {
+			rows = append(rows, []string{fmt.Sprintf("%.3f", s.X), fmt.Sprintf("%.3f", s.Height), fmt.Sprintf("%.2f", s.Push), ratio(s.Overturning), ratio(s.Sliding)})
+		}
+		return writeCSV(e, rows)
 	}
 	fmt.Fprintf(e.stdout, "%s: spandrel walls %s thick, fill pushing at %.2f of its weight\n", b.Name, units.Millimetres(t), spandrel.Active(wall.Friction))
 	w := tabwriter.NewWriter(e.stdout, 0, 0, 2, ' ', tabwriter.AlignRight)

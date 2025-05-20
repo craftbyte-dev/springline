@@ -42,6 +42,7 @@ func thrustCommand(e env, args []string) error {
 	through := fs.String("through", "0.5,0.5,0.5", "fractions across the left springing, crown and right springing")
 	safest := fs.Bool("safest", false, "the line keeping closest to the middle of the ring")
 	asJSON := fs.Bool("json", false, "write the line as JSON")
+	asCSV := fs.Bool("csv", false, "write the joints as CSV")
 	strengthFactor := fs.Float64("strength-factor", 3, "divide the masonry's crushing strength by this")
 	factor := fs.Float64("factor", 1, "multiply the axle loads by this")
 	var axles axleFlags
@@ -74,6 +75,16 @@ func thrustCommand(e env, args []string) error {
 	}
 	if *asJSON {
 		return writeJSON(e, thrustJSON(b.Name, line, r, gf))
+	}
+	if *asCSV {
+		rows := [][]string{{"joint", "fraction", "x", "y", "force kN/m", "normal kN/m", "shear kN/m"}}
+		for _, c := range line.Crossings {
+			rows = append(rows, []string{
+				fmt.Sprint(c.Joint), fmt.Sprintf("%.4f", c.Fraction), fmt.Sprintf("%.4f", c.At.X), fmt.Sprintf("%.4f", c.At.Y),
+				fmt.Sprintf("%.3f", c.Force), fmt.Sprintf("%.3f", c.Normal), fmt.Sprintf("%.3f", c.Shear),
+			})
+		}
+		return writeCSV(e, rows)
 	}
 	fmt.Fprintf(e.stdout, "%s\n", b.Name)
 	fmt.Fprintf(e.stdout, "horizontal thrust %s/m, reactions %s/m and %s/m\n",

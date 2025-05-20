@@ -20,6 +20,7 @@ func init() {
 func ringCommand(e env, args []string) error {
 	fs := flags("ring")
 	list := fs.Bool("voussoirs", false, "list every voussoir")
+	asCSV := fs.Bool("csv", false, "with --voussoirs, write the list as CSV")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -32,6 +33,17 @@ func ringCommand(e env, args []string) error {
 	dead, err := b.Loads.Dead()
 	if err != nil {
 		return err
+	}
+	if *asCSV && !*list {
+		return usagef("--csv goes with --voussoirs")
+	}
+	if *asCSV {
+		rows := [][]string{{"voussoir", "centre x", "centre y", "area m2", "self kN/m", "with fill kN/m"}}
+		for i, v := range b.Loads.Pieces() {
+			rows = append(rows, []string{fmt.Sprint(i + 1), fmt.Sprintf("%.4f", v.Centroid.X), fmt.Sprintf("%.4f", v.Centroid.Y),
+				fmt.Sprintf("%.5f", v.Area), fmt.Sprintf("%.3f", v.Area*r.UnitWeight), fmt.Sprintf("%.3f", dead[i].V)})
+		}
+		return writeCSV(e, rows)
 	}
 	w := tabwriter.NewWriter(e.stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(w, "%s\n", b.Name)

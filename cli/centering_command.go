@@ -21,6 +21,7 @@ func centeringCommand(e env, args []string) error {
 	fs := flags("centering")
 	friction := fs.Float64("friction", 30, "angle of friction on a bed of wet mortar, degrees")
 	ribs := fs.String("ribs", "1.2 m", "spacing of the centering's ribs across the barrel")
+	asCSV := fs.Bool("csv", false, "write the voussoirs as CSV")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -37,6 +38,13 @@ func centeringCommand(e env, args []string) error {
 	ps, err := centering.Loads(r, b.Loads.Pieces(), *friction)
 	if err != nil {
 		return usagef("%v", err)
+	}
+	if *asCSV {
+		rows := [][]string{{"voussoir", "bed degrees", "weight kN/m", "on centering kN/m", "vertical kN/m"}}
+		for _, p := range ps {
+			rows = append(rows, []string{fmt.Sprint(p.Index + 1), fmt.Sprintf("%.2f", p.Slope), fmt.Sprintf("%.3f", p.Weight), fmt.Sprintf("%.3f", p.Load), fmt.Sprintf("%.3f", p.Vertical)})
+		}
+		return writeCSV(e, rows)
 	}
 	fmt.Fprintf(e.stdout, "%s: ring of %s on a %s span, beds slide above %s\n", b.Name, units.Millimetres(r.Thickness), units.Metres(b.Shape.Span), units.Degrees(*friction))
 	w := tabwriter.NewWriter(e.stdout, 0, 0, 2, ' ', tabwriter.AlignRight)
