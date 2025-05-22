@@ -6,9 +6,8 @@ import (
 
 	"github.com/craftbyte-dev/springline/arch"
 	"github.com/craftbyte-dev/springline/templates"
+	"github.com/craftbyte-dev/springline/tests/testkit"
 )
-
-func near(a, b, tol float64) bool { return math.Abs(a-b) <= tol }
 
 func TestTemplatesOfASemicircle(t *testing.T) {
 	s, _ := arch.Semicircular(10)
@@ -16,17 +15,17 @@ func TestTemplatesOfASemicircle(t *testing.T) {
 	ts := templates.For(r, r.Voussoirs(15))
 	// every voussoir of a circular ring is the same wedge: 12 degrees of a 5 m radius
 	for _, tp := range ts {
-		if !near(tp.Soffit, 2*5*math.Sin(math.Pi/30), 1e-6) || !near(tp.Back, 2*5.6*math.Sin(math.Pi/30), 1e-6) {
+		if !testkit.Within(tp.Soffit, 2*5*math.Sin(math.Pi/30), 1e-6) || !testkit.Within(tp.Back, 2*5.6*math.Sin(math.Pi/30), 1e-6) {
 			t.Errorf("voussoir %d chords %v and %v", tp.Index, tp.Soffit, tp.Back)
 		}
-		if !near(tp.Lower, 0.6, 1e-6) || !near(tp.Upper, 0.6, 1e-6) {
+		if !testkit.Within(tp.Lower, 0.6, 1e-6) || !testkit.Within(tp.Upper, 0.6, 1e-6) {
 			t.Errorf("voussoir %d beds %v and %v", tp.Index, tp.Lower, tp.Upper)
 		}
 		// radial beds meet the soffit chord at 90 + 6 degrees
-		if !near(tp.LowerAngle, 96, 1e-3) || !near(tp.UpperAngle, 96, 1e-3) {
+		if !testkit.Within(tp.LowerAngle, 96, 1e-3) || !testkit.Within(tp.UpperAngle, 96, 1e-3) {
 			t.Errorf("voussoir %d bevels %v and %v", tp.Index, tp.LowerAngle, tp.UpperAngle)
 		}
-		if !near(tp.Sweep, 5*(1-math.Cos(math.Pi/30)), 1e-6) {
+		if !testkit.Within(tp.Sweep, 5*(1-math.Cos(math.Pi/30)), 1e-6) {
 			t.Errorf("sweep %v", tp.Sweep)
 		}
 	}
@@ -40,7 +39,7 @@ func TestTemplatesOfAnEllipse(t *testing.T) {
 	r, _ := arch.NewRing(s, 0.5, 1, 22)
 	ts := templates.For(r, r.Voussoirs(12))
 	// the voussoirs of an ellipse differ from springing to crown but pair across it
-	if near(ts[0].Back, ts[5].Back, 1e-3) {
+	if testkit.Within(ts[0].Back, ts[5].Back, 1e-3) {
 		t.Error("an elliptical ring has voussoirs of different shapes")
 	}
 	if templates.Distinct(ts) != 6 {
@@ -50,7 +49,7 @@ func TestTemplatesOfAnEllipse(t *testing.T) {
 		if tp.BlockLength < tp.Soffit-1e-9 || tp.BlockHeight < 0.5-1e-9 {
 			t.Errorf("block %v by %v for voussoir %d", tp.BlockLength, tp.BlockHeight, tp.Index)
 		}
-		if v := templates.Stone(tp, 0.6); !near(v, tp.BlockLength*tp.BlockHeight*0.6, 1e-12) {
+		if v := templates.Stone(tp, 0.6); !testkit.Within(v, tp.BlockLength*tp.BlockHeight*0.6, 1e-12) {
 			t.Errorf("stone %v", v)
 		}
 	}

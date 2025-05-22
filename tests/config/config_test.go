@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/craftbyte-dev/springline/config"
+	"github.com/craftbyte-dev/springline/tests/testkit"
 )
 
 const millLane = `{
@@ -19,24 +20,22 @@ const millLane = `{
   "analysis": {"voussoirs": 30}
 }`
 
-func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
-
 func TestReadingABridge(t *testing.T) {
 	b, err := config.Parse([]byte(millLane), "mill.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b.Name != "Mill Lane Bridge" || b.Shape.Kind != "segmental" || !near(b.Shape.Span, 8) || !near(b.Shape.Rise, 2) {
+	if b.Name != "Mill Lane Bridge" || b.Shape.Kind != "segmental" || !testkit.Close(b.Shape.Span, 8) || !testkit.Close(b.Shape.Rise, 2) {
 		t.Errorf("%+v", b)
 	}
 	l := b.Loads
-	if !near(l.Ring.Thickness, 0.45) || !near(l.Ring.Width, 6) || l.Ring.UnitWeight != 23 || l.Voussoirs != 30 {
+	if !testkit.Close(l.Ring.Thickness, 0.45) || !testkit.Close(l.Ring.Width, 6) || l.Ring.UnitWeight != 23 || l.Voussoirs != 30 {
 		t.Errorf("ring %+v", l.Ring)
 	}
-	if !near(l.FillAtCrown, 0.5) || l.FillWeight != 20 || !near(l.Surfacing, 0.1) || l.SurfacingWeight != 23 || !near(l.Dispersal, 26.6) {
+	if !testkit.Close(l.FillAtCrown, 0.5) || l.FillWeight != 20 || !testkit.Close(l.Surfacing, 0.1) || l.SurfacingWeight != 23 || !testkit.Close(l.Dispersal, 26.6) {
 		t.Errorf("fill %+v", l)
 	}
-	if !near(b.EffectiveWidth, 2.3) {
+	if !testkit.Close(b.EffectiveWidth, 2.3) {
 		t.Errorf("effective width %v", b.EffectiveWidth)
 	}
 }
@@ -44,7 +43,7 @@ func TestReadingABridge(t *testing.T) {
 func TestDefaultsAndOtherShapes(t *testing.T) {
 	semi := `{"arch": {"shape": "semicircular", "span": "6 m"}, "ring": {"thickness": "0.5"}}`
 	b, err := config.Parse([]byte(semi), "s.json")
-	if err != nil || b.Shape.Kind != "semicircular" || b.Name != "arch" || b.Loads.Voussoirs != 24 || !near(b.EffectiveWidth, 1) {
+	if err != nil || b.Shape.Kind != "semicircular" || b.Name != "arch" || b.Loads.Voussoirs != 24 || !testkit.Close(b.EffectiveWidth, 1) {
 		t.Errorf("%+v %v", b, err)
 	}
 	for _, shape := range []string{"pointed", "elliptical", "parabolic", "catenary", "three-centred"} {
@@ -54,7 +53,7 @@ func TestDefaultsAndOtherShapes(t *testing.T) {
 		}
 	}
 	gothic := `{"arch": {"shape": "pointed", "span": "6 m", "radius": "4 m"}, "ring": {"thickness": "0.5"}}`
-	if b, err := config.Parse([]byte(gothic), "g.json"); err != nil || !near(b.Shape.Radius, 4) {
+	if b, err := config.Parse([]byte(gothic), "g.json"); err != nil || !testkit.Close(b.Shape.Radius, 4) {
 		t.Errorf("gothic %v", err)
 	}
 }
@@ -144,7 +143,7 @@ func TestSkewArches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !near(b.Skew, 30) || math.Abs(b.SkewSpan()-8/math.Cos(math.Pi/6)) > 1e-9 || b.MexeSpan() != b.SkewSpan() || b.Mexe.Span != b.SkewSpan() {
+	if !testkit.Close(b.Skew, 30) || math.Abs(b.SkewSpan()-8/math.Cos(math.Pi/6)) > 1e-9 || b.MexeSpan() != b.SkewSpan() || b.Mexe.Span != b.SkewSpan() {
 		t.Errorf("skew %v, span on the skew %v, MEXE span %v", b.Skew, b.SkewSpan(), b.Mexe.Span)
 	}
 	slight, _ := config.Parse([]byte(skewed("10")), "b.json")
@@ -161,7 +160,7 @@ func TestSkewArches(t *testing.T) {
 func TestBackingFromTheFile(t *testing.T) {
 	text := strings.Replace(millLane, `"surfacing": "100 mm"`, `"surfacing": "100 mm", "backing": "1.5 m"`, 1)
 	b, err := config.Parse([]byte(text), "b.json")
-	if err != nil || !near(b.Loads.Backing, 1.5) || b.Loads.BackingWeight != 23 {
+	if err != nil || !testkit.Close(b.Loads.Backing, 1.5) || b.Loads.BackingWeight != 23 {
 		t.Errorf("%+v %v", b.Loads, err)
 	}
 	bad := strings.Replace(millLane, `"surfacing": "100 mm"`, `"surfacing": "100 mm", "backing": "solid"`, 1)
@@ -177,7 +176,7 @@ func TestMortarLoss(t *testing.T) {
 		t.Fatal(err)
 	}
 	whole, _ := config.Parse([]byte(millLane), "b.json")
-	if !near(b.Loads.Ring.Thickness, 0.4) || !near(b.MortarLoss, 0.05) || !near(b.Loads.RoadLevel(), whole.Loads.RoadLevel()) {
+	if !testkit.Close(b.Loads.Ring.Thickness, 0.4) || !testkit.Close(b.MortarLoss, 0.05) || !testkit.Close(b.Loads.RoadLevel(), whole.Loads.RoadLevel()) {
 		t.Errorf("ring %v, loss %v, road %v against %v", b.Loads.Ring.Thickness, b.MortarLoss, b.Loads.RoadLevel(), whole.Loads.RoadLevel())
 	}
 	for _, bad := range []string{"300 mm", "-1 mm", "deep"} {

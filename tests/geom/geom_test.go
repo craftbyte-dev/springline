@@ -5,11 +5,10 @@ import (
 	"testing"
 
 	"github.com/craftbyte-dev/springline/geom"
+	"github.com/craftbyte-dev/springline/tests/testkit"
 )
 
-func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
-
-func samePoint(p, q geom.Point) bool { return near(p.X, q.X) && near(p.Y, q.Y) }
+func samePoint(p, q geom.Point) bool { return testkit.Close(p.X, q.X) && testkit.Close(p.Y, q.Y) }
 
 func TestVectors(t *testing.T) {
 	p, q := geom.P(3, 4), geom.P(1, -2)
@@ -61,10 +60,10 @@ func TestIntersections(t *testing.T) {
 		t.Error("parallel lines meet")
 	}
 	u, ok := geom.SegmentParam(geom.P(0, 1), geom.P(5, 1), geom.P(2, 0), geom.P(2, 4))
-	if !ok || !near(u, 0.25) {
+	if !ok || !testkit.Close(u, 0.25) {
 		t.Errorf("crossing at %v %v", u, ok)
 	}
-	if u, ok := geom.SegmentParam(geom.P(0, 5), geom.P(5, 5), geom.P(2, 0), geom.P(2, 4)); ok || !near(u, 1.25) {
+	if u, ok := geom.SegmentParam(geom.P(0, 5), geom.P(5, 5), geom.P(2, 0), geom.P(2, 4)); ok || !testkit.Close(u, 1.25) {
 		t.Errorf("a line past the end of the segment: %v %v", u, ok)
 	}
 	if _, ok := geom.SegmentParam(geom.P(0, 0), geom.P(0, 1), geom.P(1, 0), geom.P(1, 4)); ok {

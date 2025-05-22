@@ -7,9 +7,8 @@ import (
 
 	"github.com/craftbyte-dev/springline/arch"
 	"github.com/craftbyte-dev/springline/bricks"
+	"github.com/craftbyte-dev/springline/tests/testkit"
 )
-
-func near(a, b, tol float64) bool { return math.Abs(a-b) <= tol }
 
 func ring(t *testing.T, span, thickness float64) arch.Ring {
 	t.Helper()
@@ -29,7 +28,7 @@ func TestThreeRingsOnASemicircle(t *testing.T) {
 	}
 	for k, c := range cs {
 		inner := 2 + c.Inner
-		if !near(c.Inner, float64(k)*0.1125, 1e-12) {
+		if !testkit.Within(c.Inner, float64(k)*0.1125, 1e-12) {
 			t.Errorf("ring %d starts %v out", k+1, c.Inner)
 		}
 		// the joints taper: as many bricks round the back as the soffit, on a longer curve
@@ -42,7 +41,7 @@ func TestThreeRingsOnASemicircle(t *testing.T) {
 		}
 	}
 	// a 2 m radius opens a half brick ring's back joints to about 6.5 mm beyond the soffit's
-	if c := cs[0]; c.TooWide || !near(c.BackJoint-c.SoffitJoint, 0.065*0.1025/2, 0.0005) {
+	if c := cs[0]; c.TooWide || !testkit.Within(c.BackJoint-c.SoffitJoint, 0.065*0.1025/2, 0.0005) {
 		t.Errorf("first ring %+v", c)
 	}
 	n, mortar := bricks.Count(r, cs, bricks.Default)

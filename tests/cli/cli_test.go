@@ -1,12 +1,12 @@
 package cli_test
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/craftbyte-dev/springline/cli"
+	"github.com/craftbyte-dev/springline/tests/testkit"
 	"github.com/craftbyte-dev/springline/version"
 )
 
@@ -30,14 +30,7 @@ const millLane = `{
 }`
 
 // bridgeFile writes a bridge file to a temporary folder and returns its path.
-func bridgeFile(t *testing.T, text string) string {
-	t.Helper()
-	path := filepath.Join(t.TempDir(), "bridge.json")
-	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return path
-}
+func bridgeFile(t *testing.T, text string) string { return testkit.WriteFile(t, "bridge.json", text) }
 
 func TestVersionAndHelp(t *testing.T) {
 	if r := run("--version"); r.code != cli.OK || r.out != "springline "+version.Number+"\n" {

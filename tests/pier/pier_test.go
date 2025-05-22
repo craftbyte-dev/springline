@@ -6,9 +6,8 @@ import (
 	"testing"
 
 	"github.com/craftbyte-dev/springline/pier"
+	"github.com/craftbyte-dev/springline/tests/testkit"
 )
-
-func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
 
 var p = pier.Pier{Height: 4, Width: 1.5, UnitWeight: 22, Friction: 0.6, Bearing: 500}
 
@@ -21,26 +20,26 @@ func TestBalancedSpans(t *testing.T) {
 		t.Errorf("%+v", c)
 	}
 	// straight down through the middle: weight and both reactions over the base
-	if want := (4*1.5*22 + 300) / 1.5; !near(c.Pressure, want) {
+	if want := (4*1.5*22 + 300) / 1.5; !testkit.Close(c.Pressure, want) {
 		t.Errorf("pressure %v, want %v", c.Pressure, want)
 	}
 }
 
 func TestALoadedSpanPushesThePier(t *testing.T) {
 	c, _ := p.Stability(pier.Side{H: 170, V: 190}, pier.Side{H: 120, V: 150})
-	if !near(c.Net, 50) {
+	if !testkit.Close(c.Net, 50) {
 		t.Errorf("net %v", c.Net)
 	}
 	weight := 4 * 1.5 * 22.0
-	if want := (weight*0.75 + 190*1.5) / (50 * 4); !near(c.Overturning, want) {
+	if want := (weight*0.75 + 190*1.5) / (50 * 4); !testkit.Close(c.Overturning, want) {
 		t.Errorf("overturning %v, want %v", c.Overturning, want)
 	}
-	if !near(c.Sliding, 0.6*(weight+340)/50) {
+	if !testkit.Close(c.Sliding, 0.6*(weight+340)/50) {
 		t.Errorf("sliding %v", c.Sliding)
 	}
 	// the same the other way round
 	m, _ := p.Stability(pier.Side{H: 120, V: 150}, pier.Side{H: 170, V: 190})
-	if !near(m.Overturning, c.Overturning) {
+	if !testkit.Close(m.Overturning, c.Overturning) {
 		t.Errorf("mirror %v against %v", m.Overturning, c.Overturning)
 	}
 	// the resultant has left the middle third, and its edge pressure is too much for

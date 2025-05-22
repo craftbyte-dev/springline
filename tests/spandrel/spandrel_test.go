@@ -6,14 +6,13 @@ import (
 	"testing"
 
 	"github.com/craftbyte-dev/springline/spandrel"
+	"github.com/craftbyte-dev/springline/tests/testkit"
 )
-
-func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
 
 var wall = spandrel.Wall{Thickness: 0.6, UnitWeight: 22, Fill: 19, Friction: 30, Surcharge: 10, Base: 0.6}
 
 func TestRankine(t *testing.T) {
-	if !near(spandrel.Active(30), 1.0/3) || !near(spandrel.Active(0), 1) {
+	if !testkit.Close(spandrel.Active(30), 1.0/3) || !testkit.Close(spandrel.Active(0), 1) {
 		t.Error("active pressure coefficients")
 	}
 }
@@ -25,11 +24,11 @@ func TestOneSection(t *testing.T) {
 	}
 	soil := 19.0 * 4 / 2 / 3
 	traffic := 10.0 * 2 / 3
-	if !near(s.Push, soil+traffic) || !near(s.Lever, (soil*2/3+traffic)/(soil+traffic)) {
+	if !testkit.Close(s.Push, soil+traffic) || !testkit.Close(s.Lever, (soil*2/3+traffic)/(soil+traffic)) {
 		t.Errorf("%+v", s)
 	}
 	weight := 22 * 0.6 * 2.0
-	if !near(s.Overturning, weight*0.3/(s.Push*s.Lever)) || !near(s.Sliding, 0.6*weight/s.Push) {
+	if !testkit.Close(s.Overturning, weight*0.3/(s.Push*s.Lever)) || !testkit.Close(s.Sliding, 0.6*weight/s.Push) {
 		t.Errorf("%+v", s)
 	}
 }

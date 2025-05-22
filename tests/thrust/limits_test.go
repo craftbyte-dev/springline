@@ -6,6 +6,7 @@ import (
 
 	"github.com/craftbyte-dev/springline/arch"
 	"github.com/craftbyte-dev/springline/loads"
+	"github.com/craftbyte-dev/springline/tests/testkit"
 	"github.com/craftbyte-dev/springline/thrust"
 )
 
@@ -34,7 +35,7 @@ func TestMilankovitchsSemicircle(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := (1 / 5.5) / 0.1075
-	if !near(gf, want, 0.04*want) {
+	if !testkit.Within(gf, want, 0.04*want) {
 		t.Errorf("geometric factor %v, Milankovitch gives %v", gf, want)
 	}
 	if !l.Inside() {

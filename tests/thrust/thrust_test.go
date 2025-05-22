@@ -8,10 +8,9 @@ import (
 	"github.com/craftbyte-dev/springline/arch"
 	"github.com/craftbyte-dev/springline/geom"
 	"github.com/craftbyte-dev/springline/loads"
+	"github.com/craftbyte-dev/springline/tests/testkit"
 	"github.com/craftbyte-dev/springline/thrust"
 )
-
-func near(a, b, tol float64) bool { return math.Abs(a-b) <= tol }
 
 // parabolicRing is a ring of upright joints a metre deep along a parabola, loaded evenly
 // along the span: the textbook case whose thrust line is the parabola itself.
@@ -36,10 +35,10 @@ func TestParabolaUnderAnEvenLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := 30.0 * 20 * 20 / (8 * 4); !near(l.H, want, 0.005*want) {
+	if want := 30.0 * 20 * 20 / (8 * 4); !testkit.Within(l.H, want, 0.005*want) {
 		t.Errorf("H = %v, wL2/8f = %v", l.H, want)
 	}
-	if !near(l.Left, 300, 1e-6) || !near(l.Right, 300, 1e-6) {
+	if !testkit.Within(l.Left, 300, 1e-6) || !testkit.Within(l.Right, 300, 1e-6) {
 		t.Errorf("reactions %v %v", l.Left, l.Right)
 	}
 	if !l.Inside() || l.Deviation() > 0.01 {
@@ -47,11 +46,11 @@ func TestParabolaUnderAnEvenLoad(t *testing.T) {
 	}
 	// at the springing the force is the resultant of the thrust and the reaction
 	c := l.Crossings[0]
-	if !near(c.Force, math.Hypot(l.H, l.Left), 1e-6) {
+	if !testkit.Within(c.Force, math.Hypot(l.H, l.Left), 1e-6) {
 		t.Errorf("springing force %v", c.Force)
 	}
 	// on an upright joint the normal part is the horizontal thrust
-	if !near(c.Normal, l.H, 1e-6) || !near(c.Shear, l.Left, 1e-6) {
+	if !testkit.Within(c.Normal, l.H, 1e-6) || !testkit.Within(c.Shear, l.Left, 1e-6) {
 		t.Errorf("normal %v shear %v", c.Normal, c.Shear)
 	}
 }
@@ -90,13 +89,13 @@ func TestThroughARealRing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !near(l.Left, l.Right, 1e-6*l.Left) || l.H <= 0 {
+	if !testkit.Within(l.Left, l.Right, 1e-6*l.Left) || l.H <= 0 {
 		t.Errorf("H %v, reactions %v %v", l.H, l.Left, l.Right)
 	}
 	// symmetrical crossings
 	for i := 0; i < 12; i++ {
 		a, z := l.Crossings[i], l.Crossings[24-i]
-		if !near(a.Fraction, z.Fraction, 1e-6) {
+		if !testkit.Within(a.Fraction, z.Fraction, 1e-6) {
 			t.Errorf("joints %d and %d cross at %v and %v", i, 24-i, a.Fraction, z.Fraction)
 		}
 	}
@@ -140,7 +139,7 @@ func TestBetweenAgreesWithTheWholeRing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !near(part.H, whole.H, 1e-6) || len(part.Crossings) != 41 {
+	if !testkit.Within(part.H, whole.H, 1e-6) || len(part.Crossings) != 41 {
 		t.Errorf("H %v against %v", part.H, whole.H)
 	}
 	// a piece from joint 5 to 35 through the whole line's crossings is the same line
@@ -148,11 +147,11 @@ func TestBetweenAgreesWithTheWholeRing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !near(inner.H, whole.H, 1e-6) {
+	if !testkit.Within(inner.H, whole.H, 1e-6) {
 		t.Errorf("H over part of the ring %v against %v", inner.H, whole.H)
 	}
 	for _, c := range inner.Crossings {
-		if !near(c.Fraction, whole.Crossings[c.Joint].Fraction, 1e-6) {
+		if !testkit.Within(c.Fraction, whole.Crossings[c.Joint].Fraction, 1e-6) {
 			t.Errorf("joint %d at %v, the whole line at %v", c.Joint, c.Fraction, whole.Crossings[c.Joint].Fraction)
 		}
 	}

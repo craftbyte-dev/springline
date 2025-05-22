@@ -6,9 +6,8 @@ import (
 	"testing"
 
 	"github.com/craftbyte-dev/springline/abutment"
+	"github.com/craftbyte-dev/springline/tests/testkit"
 )
-
-func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
 
 var block = abutment.Abutment{Height: 3, Base: 2, Top: 2, UnitWeight: 20, Friction: 0.6, Bearing: 400}
 
@@ -18,21 +17,21 @@ func TestARectangularBlock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !near(c.Weight, 120) {
+	if !testkit.Close(c.Weight, 120) {
 		t.Errorf("weight %v", c.Weight)
 	}
 	// about the toe: weight 120 at 1 m, reaction 60 at 2 m, against 30 x 3
-	if !near(c.Overturning, (120*1+60*2)/90.0) {
+	if !testkit.Close(c.Overturning, (120*1+60*2)/90.0) {
 		t.Errorf("overturning %v", c.Overturning)
 	}
-	if !near(c.Sliding, 0.6*180/30) {
+	if !testkit.Close(c.Sliding, 0.6*180/30) {
 		t.Errorf("sliding %v", c.Sliding)
 	}
 	// the resultant lands (240 - 90) / 180 from the toe
-	if !near(c.Eccentricity, 1-150.0/180) || !c.MiddleThird {
+	if !testkit.Close(c.Eccentricity, 1-150.0/180) || !c.MiddleThird {
 		t.Errorf("eccentricity %v", c.Eccentricity)
 	}
-	if !near(c.Pressure, 180/2.0*(1+6*c.Eccentricity/2)) {
+	if !testkit.Close(c.Pressure, 180/2.0*(1+6*c.Eccentricity/2)) {
 		t.Errorf("pressure %v", c.Pressure)
 	}
 	if !c.Safe(block, 1.5, 1.5) {
@@ -46,7 +45,7 @@ func TestABatteredBlock(t *testing.T) {
 	battered.Top = 1.5
 	c, _ := battered.Stability(30, 60)
 	// a rectangle 1.5 wide and a triangle 1.5 wide on a 3 m height
-	if !near(c.Weight, 1.5*3*20+1.5*3/2*20) {
+	if !testkit.Close(c.Weight, 1.5*3*20+1.5*3/2*20) {
 		t.Errorf("weight %v", c.Weight)
 	}
 	plain, _ := block.Stability(30, 60)

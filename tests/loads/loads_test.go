@@ -7,9 +7,8 @@ import (
 
 	"github.com/craftbyte-dev/springline/arch"
 	"github.com/craftbyte-dev/springline/loads"
+	"github.com/craftbyte-dev/springline/tests/testkit"
 )
-
-func near(a, b, tol float64) bool { return math.Abs(a-b) <= tol }
 
 func bridge(t *testing.T) loads.Bridge {
 	t.Helper()
@@ -26,7 +25,7 @@ func bridge(t *testing.T) loads.Bridge {
 
 func TestDeadLoads(t *testing.T) {
 	b := bridge(t)
-	if !near(b.RoadLevel(), 2+0.45+0.5, 1e-12) {
+	if !testkit.Within(b.RoadLevel(), 2+0.45+0.5, 1e-12) {
 		t.Errorf("road level %v", b.RoadLevel())
 	}
 	dead, err := b.Dead()
@@ -42,7 +41,7 @@ func TestDeadLoads(t *testing.T) {
 	// symmetrical about the crown, heaviest at the haunches where the fill is deepest
 	for i := 0; i < 10; i++ {
 		j := 19 - i
-		if !near(dead[i].V, dead[j].V, 1e-6) || !near(dead[i].X, 8-dead[j].X, 1e-6) {
+		if !testkit.Within(dead[i].V, dead[j].V, 1e-6) || !testkit.Within(dead[i].X, 8-dead[j].X, 1e-6) {
 			t.Errorf("voussoirs %d and %d: %+v %+v", i, j, dead[i], dead[j])
 		}
 	}
@@ -68,7 +67,7 @@ func TestFillWeightSums(t *testing.T) {
 		p0, p1 := s.Extrados(float64(i)/n, r.Thickness), s.Extrados(float64(i+1)/n, r.Thickness)
 		area += (road - (p0.Y+p1.Y)/2) * (p1.X - p0.X)
 	}
-	if !near(loads.Total(dead), area*19, 0.01*area*19) || left >= 0 {
+	if !testkit.Within(loads.Total(dead), area*19, 0.01*area*19) || left >= 0 {
 		t.Errorf("fill %v, want %v", loads.Total(dead), area*19)
 	}
 }
@@ -79,7 +78,7 @@ func TestLiveLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !near(loads.Total(live), 40, 1e-9) {
+	if !testkit.Within(loads.Total(live), 40, 1e-9) {
 		t.Errorf("an axle of 100 kN on 2.5 m carries 40 kN a metre, got %v", loads.Total(live))
 	}
 	// the load lands round the crown, only on voussoirs within its spread
@@ -115,7 +114,7 @@ func TestAddingLoads(t *testing.T) {
 	a := []loads.Load{{X: 1, V: 10}, {X: 2, V: 0}}
 	b := []loads.Load{{X: 3, V: 10}, {X: 5, V: 4}}
 	sum := loads.Add(a, b, 1.5)
-	if !near(sum[0].V, 25, 1e-12) || !near(sum[0].X, (10+45)/25.0, 1e-12) || !near(sum[1].X, 5, 1e-12) {
+	if !testkit.Within(sum[0].V, 25, 1e-12) || !testkit.Within(sum[0].X, (10+45)/25.0, 1e-12) || !testkit.Within(sum[1].X, 5, 1e-12) {
 		t.Errorf("%+v", sum)
 	}
 	if z := loads.Add([]loads.Load{{X: 1, V: 0}}, []loads.Load{{X: 2, V: 0}}, 1); z[0].X != 1 {
@@ -156,17 +155,17 @@ func TestSeparatedRings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !near(inner.Ring.Thickness, 0.15, 1e-12) || !near(inner.Share, 1.0/3, 1e-12) || !near(inner.FillAtCrown, 0.8, 1e-12) {
+	if !testkit.Within(inner.Ring.Thickness, 0.15, 1e-12) || !testkit.Within(inner.Share, 1.0/3, 1e-12) || !testkit.Within(inner.FillAtCrown, 0.8, 1e-12) {
 		t.Errorf("%+v", inner)
 	}
 	// the road stays where it was
-	if !near(inner.RoadLevel(), b.RoadLevel(), 1e-12) {
+	if !testkit.Within(inner.RoadLevel(), b.RoadLevel(), 1e-12) {
 		t.Errorf("road at %v, was %v", inner.RoadLevel(), b.RoadLevel())
 	}
 	// a third of the axle on the inner ring
 	whole, _ := b.Live([]loads.Axle{{X: 4, Load: 90}}, 1)
 	part, _ := inner.Live([]loads.Axle{{X: 4, Load: 90}}, 1)
-	if !near(loads.Total(part), loads.Total(whole)/3, 1e-9) {
+	if !testkit.Within(loads.Total(part), loads.Total(whole)/3, 1e-9) {
 		t.Errorf("%v against %v", loads.Total(part), loads.Total(whole))
 	}
 	if _, err := b.Separated(0); !errors.Is(err, loads.ErrLoad) {
@@ -190,13 +189,13 @@ func TestHaunchBacking(t *testing.T) {
 	if !(backed[0].V > plain[0].V) {
 		t.Errorf("springing %v against %v", backed[0].V, plain[0].V)
 	}
-	if !near(backed[10].V, plain[10].V, 1e-9) {
+	if !testkit.Within(backed[10].V, plain[10].V, 1e-9) {
 		t.Errorf("crown %v against %v", backed[10].V, plain[10].V)
 	}
 	// backing as heavy as the fill changes nothing
 	b.BackingWeight = b.FillWeight
 	same, _ := b.Dead()
-	if !near(loads.Total(same), loads.Total(plain), 1e-9) {
+	if !testkit.Within(loads.Total(same), loads.Total(plain), 1e-9) {
 		t.Errorf("%v against %v", loads.Total(same), loads.Total(plain))
 	}
 	b.BackingWeight = 0

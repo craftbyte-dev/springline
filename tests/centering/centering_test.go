@@ -7,9 +7,8 @@ import (
 
 	"github.com/craftbyte-dev/springline/arch"
 	"github.com/craftbyte-dev/springline/centering"
+	"github.com/craftbyte-dev/springline/tests/testkit"
 )
-
-func near(a, b, tol float64) bool { return math.Abs(a-b) <= tol }
 
 func semicircle(t *testing.T) (arch.Ring, []arch.Voussoir) {
 	t.Helper()
@@ -30,7 +29,7 @@ func TestTheLowVoussoirsStandAlone(t *testing.T) {
 	// each voussoir spans 10 degrees; beds below 30 degrees need no centering
 	for i, p := range ps {
 		low := math.Min(float64(i), float64(17-i)) * 10
-		if !near(p.Slope, low, 1e-3) {
+		if !testkit.Within(p.Slope, low, 1e-3) {
 			t.Errorf("voussoir %d bed at %v, want %v", i, p.Slope, low)
 		}
 		if (p.Slope <= 30) != (p.Load == 0) {
@@ -40,14 +39,14 @@ func TestTheLowVoussoirsStandAlone(t *testing.T) {
 	// the one bedded at 60 degrees: W (sin 60 - tan 30 cos 60)
 	p := ps[6]
 	want := p.Weight * (math.Sin(math.Pi/3) - math.Tan(math.Pi/6)*math.Cos(math.Pi/3))
-	if !near(p.Load, want, 1e-9) || !near(p.Vertical, p.Load*math.Sin(math.Pi/3), 1e-9) {
+	if !testkit.Within(p.Load, want, 1e-9) || !testkit.Within(p.Vertical, p.Load*math.Sin(math.Pi/3), 1e-9) {
 		t.Errorf("load %v, want %v", p.Load, want)
 	}
 	s := centering.Sum(ps)
 	if s.Free != 4 || s.Load >= s.Weight || s.Vertical > s.Load {
 		t.Errorf("%+v", s)
 	}
-	if !near(centering.PerRib(s, 1.5), 1.5*s.Vertical, 1e-12) {
+	if !testkit.Within(centering.PerRib(s, 1.5), 1.5*s.Vertical, 1e-12) {
 		t.Error("per rib")
 	}
 }

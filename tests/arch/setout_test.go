@@ -5,10 +5,11 @@ import (
 	"testing"
 
 	"github.com/craftbyte-dev/springline/arch"
+	"github.com/craftbyte-dev/springline/tests/testkit"
 )
 
 func TestSettingOut(t *testing.T) {
-	s := must(arch.Semicircular(10))
+	s := testkit.Must(arch.Semicircular(10))
 	r, _ := arch.NewRing(s, 0.6, 1, 22)
 	os := r.SetOut(1)
 	if len(os) != 11 || os[0].X != 0 || os[10].X != 10 {
@@ -17,7 +18,7 @@ func TestSettingOut(t *testing.T) {
 	for _, o := range os {
 		soffit := math.Sqrt(math.Max(0, 25-(o.X-5)*(o.X-5)))
 		back := math.Sqrt(5.6*5.6 - (o.X-5)*(o.X-5))
-		if !near(o.Soffit, soffit, 1e-6) || !near(o.Back, back, 1e-6) {
+		if !testkit.Within(o.Soffit, soffit, 1e-6) || !testkit.Within(o.Back, back, 1e-6) {
 			t.Errorf("at %v: %v and %v, want %v and %v", o.X, o.Soffit, o.Back, soffit, back)
 		}
 	}
