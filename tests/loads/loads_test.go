@@ -203,3 +203,31 @@ func TestHaunchBacking(t *testing.T) {
 		t.Error("backing of no weight")
 	}
 }
+
+func TestSpreadThroughTwoLayers(t *testing.T) {
+	b := bridge(t)
+	tan := func(d float64) float64 { return math.Tan(d * math.Pi / 180) }
+	if got := b.Spread(0.5); !testkit.Within(got, 0.5*tan(26.6), 1e-12) {
+		t.Errorf("one angle: %v", got)
+	}
+	b.SurfacingDispersal = 45
+	if got := b.Spread(0.5); !testkit.Within(got, 0.1+0.4*tan(26.6), 1e-12) {
+		t.Errorf("two layers: %v", got)
+	}
+	if got := b.Spread(0.05); !testkit.Within(got, 0.05, 1e-12) {
+		t.Errorf("within the road: %v", got)
+	}
+	if b.Spread(-1) != 0 {
+		t.Error("no depth")
+	}
+	// a wider spread puts the same load over more of the ring
+	narrow, _ := bridge(t).Live([]loads.Axle{{X: 4, Load: 100}}, 1)
+	wide, _ := b.Live([]loads.Axle{{X: 4, Load: 100}}, 1)
+	if !testkit.Within(loads.Total(narrow), loads.Total(wide), 1e-9) {
+		t.Error("the load is the same")
+	}
+	b.SurfacingDispersal = 85
+	if _, err := b.Dead(); !errors.Is(err, loads.ErrLoad) {
+		t.Error("too steep a spread")
+	}
+}

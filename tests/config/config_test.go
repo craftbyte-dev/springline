@@ -186,3 +186,19 @@ func TestMortarLoss(t *testing.T) {
 		}
 	}
 }
+
+func TestRoadDispersal(t *testing.T) {
+	text := strings.Replace(millLane, `"surfacing": "100 mm"`, `"surfacing": "100 mm", "roadDispersal": "45 deg"`, 1)
+	b, err := config.Parse([]byte(text), "b.json")
+	if err != nil || b.Loads.SurfacingDispersal != 45 {
+		t.Errorf("%v %v", b.Loads.SurfacingDispersal, err)
+	}
+	bad := strings.Replace(millLane, `"surfacing": "100 mm"`, `"surfacing": "100 mm", "roadDispersal": "steep"`, 1)
+	if _, err := config.Parse([]byte(bad), "b.json"); !errors.Is(err, config.ErrConfig) || !strings.Contains(err.Error(), "fill.roadDispersal") {
+		t.Errorf("%v", err)
+	}
+	steep := strings.Replace(millLane, `"surfacing": "100 mm"`, `"surfacing": "100 mm", "roadDispersal": "89"`, 1)
+	if _, err := config.Parse([]byte(steep), "b.json"); !errors.Is(err, config.ErrConfig) {
+		t.Errorf("%v", err)
+	}
+}

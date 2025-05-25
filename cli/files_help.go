@@ -27,6 +27,7 @@ degrees or kPa as the field asks.
   fill.surfacing         thickness of the road, part of the depth
   fill.road              asphalt, setts, gravel or concrete
   fill.dispersal         the angle from the vertical a wheel load spreads at
+  fill.roadDispersal     the angle it spreads at through the surfacing, if not the same
   fill.backing           height above the springings of solid masonry in the haunches
   analysis.voussoirs     how many pieces the ring is analysed in, 24 if left out
   analysis.effectiveWidth  the width of barrel that carries one axle

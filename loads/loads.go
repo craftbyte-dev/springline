@@ -36,8 +36,10 @@ type Bridge struct {
 	// Surfacing thickness in m, part of FillAtCrown, and its unit weight in kN/m3.
 	Surfacing       float64
 	SurfacingWeight float64
-	// Dispersal is the angle from the vertical a wheel load spreads at through the fill.
-	Dispersal float64
+	// Dispersal is the angle from the vertical a wheel load spreads at through the fill,
+	// and SurfacingDispersal the angle through the road above it; nought means the same.
+	Dispersal          float64
+	SurfacingDispersal float64
 	// Backing is the height above the springings to which the haunches are filled with
 	// solid masonry, weighing BackingWeight in kN/m3, instead of loose fill.
 	Backing       float64
@@ -86,6 +88,8 @@ func (b Bridge) Check() error {
 		return fmt.Errorf("%w: fill and surfacing cannot weigh less than nothing", ErrLoad)
 	case b.Share < 0 || b.Share > 1:
 		return fmt.Errorf("%w: a ring cannot carry %g of the load", ErrLoad, b.Share)
+	case b.SurfacingDispersal < 0 || b.SurfacingDispersal >= 80:
+		return fmt.Errorf("%w: a dispersal through the road of %g degrees", ErrLoad, b.SurfacingDispersal)
 	case b.Dispersal < 0 || b.Dispersal >= 80:
 		return fmt.Errorf("%w: a dispersal of %g degrees from the vertical", ErrLoad, b.Dispersal)
 	}
@@ -188,7 +192,6 @@ func (b Bridge) Live(axles []Axle, effective float64) ([]Load, error) {
 		out[i].X = v.Centroid.X
 	}
 	road := b.RoadLevel()
-	spread := math.Tan(b.Dispersal * math.Pi / 180)
 	for _, a := range axles {
 		if a.X < 0 || a.X > b.Ring.Shape.Span {
 			return nil, fmt.Errorf("%w: an axle at %g m is off the span", ErrLoad, a.X)
@@ -202,7 +205,7 @@ func (b Bridge) Live(axles []Axle, effective float64) ([]Load, error) {
 			}
 		}
 		depth := math.Max(0, road-b.extradosHeight(mid, a.X))
-		half := Contact/2 + depth*spread
+		half := Contact/2 + b.Spread(depth)
 		lo, hi := a.X-half, a.X+half
 		per := a.Load / effective / (hi - lo) * b.share()
 		for i, v := range pieces {
@@ -221,6 +224,22 @@ func (b Bridge) Live(axles []Axle, effective float64) ([]Load, error) {
 		}
 	}
 	return out, nil
+}
+
+// Spread is how far a wheel load spreads to each side on its way down `depth` metres of
+// road and fill: at the road's own angle through the surfacing, when one is given, then
+// at the fill's angle below it.
+func (b Bridge) Spread(depth float64) float64 {
+	if depth <= 0 {
+		return 0
+	}
+	road := math.Min(depth, b.Surfacing)
+	angle := b.Dispersal
+	if b.SurfacingDispersal > 0 {
+		angle = b.SurfacingDispersal
+	}
+	tan := func(deg float64) float64 { return math.Tan(deg * math.Pi / 180) }
+	return road*tan(angle) + (depth-road)*tan(b.Dispersal)
 }
 
 // Add combines two sets of loads on the same voussoirs, the second scaled by `factor`.
