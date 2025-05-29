@@ -14,7 +14,7 @@ import (
 func init() {
 	register("report", command{
 		summary: "every check at once: shape, thrust, MEXE, collapse and abutments",
-		usage:   "springline report [--axle 11.5t] [--step 0.5] <bridge.json>",
+		usage:   "springline report [--axle 11.5t] [--step 0.5] [--markdown] <bridge.json>",
 		run:     reportCommand,
 	})
 }
@@ -23,6 +23,7 @@ func reportCommand(e env, args []string) error {
 	fs := flags("report")
 	axle := fs.String("axle", "11.5t", "the axle the bridge must carry")
 	step := fs.Float64("step", 0.5, "move the axle this many metres at a time")
+	markdown := fs.Bool("markdown", false, "write the report as Markdown")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -38,81 +39,128 @@ func reportCommand(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	var wanting []string
-	s, r := b.Shape, b.Loads.Ring
-	fmt.Fprintf(e.stdout, "%s\n%s\n", b.Name, strings.Repeat("=", len(b.Name)))
-	fmt.Fprintf(e.stdout, "%s arch, %s span rising %s, ring %s (1 in %.0f)\n",
-		s.Kind, units.Metres(s.Span), units.Metres(s.Rise), units.Millimetres(r.Thickness), 1/r.ThicknessRatio())
-	if b.Skew > 0 {
-		fmt.Fprintf(e.stdout, "skewed %s; the ring is analysed on the square span\n", units.Degrees(b.Skew))
-	}
-	if b.MortarLoss > 0 {
-		fmt.Fprintf(e.stdout, "mortar lost %s deep at the soffit; the ring analysed is %s\n",
-			units.Millimetres(b.MortarLoss), units.Millimetres(r.Thickness))
-		if b.MortarLoss > r.Thickness/10 {
-			wanting = append(wanting, fmt.Sprintf("%s of mortar lost needs repointing", units.Millimetres(b.MortarLoss)))
-		}
-	}
-
-	ring, err := ringLoads(b, nil, 1)
+	rep, err := assess(b, load, *step)
 	if err != nil {
 		return err
+	}
+	if *markdown {
+		fmt.Fprint(e.stdout, rep.markdown())
+	} else {
+		fmt.Fprint(e.stdout, rep.text())
+	}
+	if len(rep.wanting) > 0 {
+		return errFindings
+	}
+	return nil
+}
+
+// findings is the report's content before it is written out in either form.
+type findings struct {
+	title   string
+	lines   []string
+	wanting []string
+}
+
+func (f *findings) say(format string, a ...any) { f.lines = append(f.lines, fmt.Sprintf(format, a...)) }
+func (f *findings) want(format string, a ...any) {
+	f.wanting = append(f.wanting, fmt.Sprintf(format, a...))
+}
+
+func (f findings) text() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s\n%s\n", f.title, strings.Repeat("=", len(f.title)))
+	for _, l := range f.lines {
+		b.WriteString(l + "\n")
+	}
+	if len(f.wanting) == 0 {
+		b.WriteString("nothing found wanting\n")
+		return b.String()
+	}
+	b.WriteString("found wanting:\n")
+	for _, w := range f.wanting {
+		fmt.Fprintf(&b, "  %s\n", w)
+	}
+	return b.String()
+}
+
+func (f findings) markdown() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "# %s\n\n", f.title)
+	for _, l := range f.lines {
+		fmt.Fprintf(&b, "- %s\n", l)
+	}
+	b.WriteString("\n## Found wanting\n\n")
+	if len(f.wanting) == 0 {
+		b.WriteString("Nothing.\n")
+	}
+	for _, w := range f.wanting {
+		fmt.Fprintf(&b, "- %s\n", w)
+	}
+	return b.String()
+}
+
+// assess runs every check on the bridge for the given axle.
+func assess(b config.Bridge, load, step float64) (findings, error) {
+	f := findings{title: b.Name}
+	s, r := b.Shape, b.Loads.Ring
+	f.say("%s arch, %s span rising %s, ring %s (1 in %.0f)",
+		s.Kind, units.Metres(s.Span), units.Metres(s.Rise), units.Millimetres(r.Thickness), 1/r.ThicknessRatio())
+	if b.Skew > 0 {
+		f.say("skewed %s; the ring is analysed on the square span", units.Degrees(b.Skew))
+	}
+	if b.MortarLoss > 0 {
+		f.say("mortar lost %s deep at the soffit; the ring analysed is %s", units.Millimetres(b.MortarLoss), units.Millimetres(r.Thickness))
+		if b.MortarLoss > r.Thickness/10 {
+			f.want("%s of mortar lost needs repointing", units.Millimetres(b.MortarLoss))
+		}
+	}
+	ring, err := ringLoads(b, nil, 1)
+	if err != nil {
+		return f, err
 	}
 	_, gf, err := ring.Safest()
 	if err != nil {
-		return err
+		return f, err
 	}
-	fmt.Fprintf(e.stdout, "dead load: geometric factor of safety %.2f\n", gf)
+	f.say("dead load: geometric factor of safety %.2f", gf)
 	if gf < 1 {
-		fmt.Fprintln(e.stdout, "the ring cannot stand under its own weight; nothing more is worth working out")
-		fmt.Fprintln(e.stdout, "found wanting:\n  no line of thrust fits in the ring under the dead load")
-		return errFindings
+		f.say("the ring cannot stand under its own weight; nothing more is worth working out")
+		f.want("no line of thrust fits in the ring under the dead load")
+		return f, nil
 	}
 	if gf < 2 {
-		wanting = append(wanting, fmt.Sprintf("a geometric factor of %.2f is below 2", gf))
+		f.want("a geometric factor of %.2f is below 2", gf)
 	}
-
-	m, err := mexe.Assess(b.Mexe)
-	if err == nil {
-		fmt.Fprintf(e.stdout, "MEXE: modified axle load %.1f t\n", m.Modified)
+	if m, err := mexe.Assess(b.Mexe); err == nil {
+		f.say("MEXE: modified axle load %.1f t", m.Modified)
 		if m.Modified*units.Gravity < load {
-			wanting = append(wanting, fmt.Sprintf("MEXE allows %.1f t, less than %s", m.Modified, units.Tonnes(load)))
+			f.want("MEXE allows %.1f t, less than %s", m.Modified, units.Tonnes(load))
 		}
 	} else {
-		fmt.Fprintf(e.stdout, "MEXE: %v\n", err)
+		f.say("MEXE: %v", err)
 	}
-
-	mech, at, err := collapseOf(b, vehicles.Single(load), *step)
+	mech, at, err := collapseOf(b, vehicles.Single(load), step)
 	if err != nil {
-		return err
+		return f, err
 	}
 	need, _ := rating.Default.Required()
-	fmt.Fprintf(e.stdout, "collapse: a %s axle fails the ring %.2f times over, at %s\n", units.Tonnes(load), mech.Factor, units.Metres(at))
+	f.say("collapse: a %s axle fails the ring %.2f times over, at %s", units.Tonnes(load), mech.Factor, units.Metres(at))
 	if mech.Factor < need {
-		wanting = append(wanting, fmt.Sprintf("a collapse factor of %.2f is below the %.2f wanted", mech.Factor, need))
+		f.want("a collapse factor of %.2f is below the %.2f wanted", mech.Factor, need)
 	}
-
 	if b.Abutment != nil {
-		most, err := ring.Through(0.5, 0.5, 0.5)
+		mid, err := ring.Through(0.5, 0.5, 0.5)
 		if err != nil {
-			return err
+			return f, err
 		}
-		c, err := b.Abutment.Stability(most.H, most.Left)
+		c, err := b.Abutment.Stability(mid.H, mid.Left)
 		if err != nil {
-			return err
+			return f, err
 		}
-		fmt.Fprintf(e.stdout, "abutments: overturning %s, sliding %s\n", ratio(c.Overturning), ratio(c.Sliding))
+		f.say("abutments: overturning %s, sliding %s", ratio(c.Overturning), ratio(c.Sliding))
 		if !c.Safe(*b.Abutment, 2, 1.5) {
-			wanting = append(wanting, "the abutments fall short under the dead load")
+			f.want("the abutments fall short under the dead load")
 		}
 	}
-	if len(wanting) == 0 {
-		fmt.Fprintln(e.stdout, "nothing found wanting")
-		return nil
-	}
-	fmt.Fprintln(e.stdout, "found wanting:")
-	for _, w := range wanting {
-		fmt.Fprintf(e.stdout, "  %s\n", w)
-	}
-	return errFindings
+	return f, nil
 }

@@ -43,3 +43,14 @@ func TestReportOfAWornRing(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+func TestReportInMarkdown(t *testing.T) {
+	r := run("report", "--markdown", "--axle", "1t", bridgeFile(t, millLane))
+	if r.code != cli.OK || !strings.HasPrefix(r.out, "# Mill Lane Bridge\n\n- segmental arch") || !strings.Contains(r.out, "\n## Found wanting\n\nNothing.\n") {
+		t.Errorf("%+v", r)
+	}
+	heavy := run("report", "--markdown", "--axle", "200t", bridgeFile(t, millLane))
+	if heavy.code != cli.Findings || !strings.Contains(heavy.out, "## Found wanting\n\n- MEXE allows") {
+		t.Errorf("%+v", heavy)
+	}
+}
