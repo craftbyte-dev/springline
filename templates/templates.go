@@ -6,6 +6,7 @@ package templates
 
 import (
 	"math"
+	"sort"
 
 	"github.com/craftbyte-dev/springline/arch"
 	"github.com/craftbyte-dev/springline/geom"
@@ -94,3 +95,43 @@ func Distinct(ts []Template) int {
 // Stone is the volume of stone to win for each voussoir: its block times the length of
 // the course across the barrel, m3.
 func Stone(t Template, course float64) float64 { return t.BlockLength * t.BlockHeight * course }
+
+// Lift is the weight of one dressed voussoir stone, kN: its face, a course long across
+// the barrel, at the unit weight of the masonry. The rough block weighs more but is
+// lifted at the banker, not on the centering.
+func Lift(v arch.Voussoir, course, unitWeight float64) float64 {
+	return v.Area * course * unitWeight
+}
+
+// Courses is how many stones lie side by side across a barrel of the given width, each a
+// course long, and the length of the closing stone, which is cut short to fit. A barrel
+// that takes whole courses closes on a full stone.
+func Courses(width, course float64) (n int, last float64) {
+	if !(width > 0) || !(course > 0) {
+		return 0, 0
+	}
+	whole := math.Floor(width/course + 1e-9)
+	rest := width - whole*course
+	if rest < 1e-9 {
+		return int(whole), course
+	}
+	return int(whole) + 1, rest
+}
+
+// Heavy lists the voussoirs whose stones weigh more than the lifting gear can take, kN,
+// heaviest first; a twin is listed once, under the first of the pair.
+func Heavy(ts []Template, vs []arch.Voussoir, course, unitWeight, limit float64) []int {
+	var out []int
+	for i, t := range ts {
+		if t.Pair < t.Index {
+			continue
+		}
+		if Lift(vs[i], course, unitWeight) > limit {
+			out = append(out, i)
+		}
+	}
+	sort.SliceStable(out, func(a, b int) bool {
+		return Lift(vs[out[a]], course, unitWeight) > Lift(vs[out[b]], course, unitWeight)
+	})
+	return out
+}

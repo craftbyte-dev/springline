@@ -54,3 +54,40 @@ func TestTemplatesOfAnEllipse(t *testing.T) {
 		}
 	}
 }
+
+func TestLiftingTheStones(t *testing.T) {
+	s, _ := arch.Semicircular(10)
+	r, _ := arch.NewRing(s, 0.6, 3, 22)
+	vs := r.Voussoirs(15)
+	ts := templates.For(r, vs)
+	// a twelfth of the half annulus area, 0.6 m long, at 22 kN/m3
+	want := math.Pi / 2 * (5.6*5.6 - 25) / 15 * 0.6 * 22
+	if got := templates.Lift(vs[3], 0.6, 22); !testkit.Within(got, want, 1e-3) {
+		t.Errorf("lift %v, want %v", got, want)
+	}
+	if h := templates.Heavy(ts, vs, 0.6, 22, want*1.01); len(h) != 0 {
+		t.Errorf("stones lighter than the gear: %v", h)
+	}
+	// every stone is the same wedge, so all eight templates are too heavy, twins once
+	if h := templates.Heavy(ts, vs, 0.6, 22, want*0.99); len(h) != 8 || h[0] > 7 {
+		t.Errorf("stones heavier than the gear: %v", h)
+	}
+}
+
+func TestCoursesAcrossTheBarrel(t *testing.T) {
+	cases := []struct {
+		width, course, last float64
+		n                   int
+	}{
+		{3, 0.6, 0.6, 5},
+		{3.3, 0.6, 0.3, 6},
+		{0.4, 0.6, 0.4, 1},
+		{0, 0.6, 0, 0},
+	}
+	for _, c := range cases {
+		n, last := templates.Courses(c.width, c.course)
+		if n != c.n || !testkit.Within(last, c.last, 1e-9) {
+			t.Errorf("%v over %v: %d, last %v", c.width, c.course, n, last)
+		}
+	}
+}
