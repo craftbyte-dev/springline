@@ -3,6 +3,7 @@ package loads_test
 import (
 	"errors"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/craftbyte-dev/springline/arch"
@@ -229,5 +230,36 @@ func TestSpreadThroughTwoLayers(t *testing.T) {
 	b.SurfacingDispersal = 85
 	if _, err := b.Dead(); !errors.Is(err, loads.ErrLoad) {
 		t.Error("too steep a spread")
+	}
+}
+
+func TestWarningsAboutTheFill(t *testing.T) {
+	if w := bridge(t).Warnings(); len(w) != 0 {
+		t.Errorf("half a metre of fill on a 2 m rise: %v", w)
+	}
+	cases := []struct {
+		change func(*loads.Bridge)
+		want   []string
+	}{
+		{func(b *loads.Bridge) { b.FillAtCrown, b.Surfacing = 0, 0 }, []string{"no fill over the crown"}},
+		{func(b *loads.Bridge) { b.FillAtCrown = 0.2 }, []string{"only 200 mm of fill over the crown, under 300 mm"}},
+		{func(b *loads.Bridge) { b.FillAtCrown, b.Surfacing = 0.15, 0.15 }, []string{"only 150 mm", "the surfacing is the whole depth"}},
+		{func(b *loads.Bridge) { b.FillAtCrown = 2.5 }, []string{"2.50 m of fill over the crown is more than the 2.00 m"}},
+		{func(b *loads.Bridge) { b.Backing, b.BackingWeight = 2.6, 21 }, []string{"rises over the back of the crown at 2.45 m"}},
+		{func(b *loads.Bridge) { b.Backing, b.BackingWeight = 3.2, 21 }, []string{"stands above the road at 2.95 m"}},
+	}
+	for i, c := range cases {
+		b := bridge(t)
+		c.change(&b)
+		got := b.Warnings()
+		if len(got) != len(c.want) {
+			t.Errorf("case %d: %v", i, got)
+			continue
+		}
+		for j, w := range c.want {
+			if !strings.Contains(got[j], w) {
+				t.Errorf("case %d: %q does not say %q", i, got[j], w)
+			}
+		}
 	}
 }

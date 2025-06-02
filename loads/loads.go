@@ -96,6 +96,37 @@ func (b Bridge) Check() error {
 	return nil
 }
 
+// Shallow is the depth of fill over the crown under which a wheel bears on the ring
+// almost as a point, m: below this the road over the crown wants looking at, whatever
+// the analysis says, as the ring takes every pass of every wheel.
+const Shallow = 0.3
+
+// Warnings are the things about the fill over a ring that an analysis takes on trust and
+// an engineer should look at on site. None of them stops the analysis.
+func (b Bridge) Warnings() []string {
+	var out []string
+	crownBack := b.Ring.Shape.Rise + b.Ring.Thickness
+	switch {
+	case b.FillAtCrown == 0:
+		out = append(out, "the road is laid straight on the ring with no fill over the crown")
+	case b.FillAtCrown < Shallow:
+		out = append(out, fmt.Sprintf("only %.0f mm of fill over the crown, under %.0f mm: a wheel bears almost straight on the ring",
+			b.FillAtCrown*1000, Shallow*1000))
+	case b.FillAtCrown > b.Ring.Shape.Rise:
+		out = append(out, fmt.Sprintf("%.2f m of fill over the crown is more than the %.2f m the arch rises: the fill, not the traffic, loads the ring most",
+			b.FillAtCrown, b.Ring.Shape.Rise))
+	}
+	if b.FillAtCrown > 0 && b.Surfacing == b.FillAtCrown {
+		out = append(out, "the surfacing is the whole depth over the crown, with no fill beneath it")
+	}
+	if b.Backing > b.RoadLevel() {
+		out = append(out, fmt.Sprintf("the backing, %.2f m above the springings, stands above the road at %.2f m", b.Backing, b.RoadLevel()))
+	} else if b.Backing > crownBack {
+		out = append(out, fmt.Sprintf("the backing, %.2f m above the springings, rises over the back of the crown at %.2f m: it is a solid spandrel", b.Backing, crownBack))
+	}
+	return out
+}
+
 // RoadLevel is the height of the road above the springing line.
 func (b Bridge) RoadLevel() float64 {
 	s := b.Ring.Shape

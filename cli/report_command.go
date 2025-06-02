@@ -114,6 +114,9 @@ func assess(b config.Bridge, load, step float64) (findings, error) {
 			f.want("%s of mortar lost needs repointing", units.Millimetres(b.MortarLoss))
 		}
 	}
+	for _, note := range b.Loads.Warnings() {
+		f.say("note: %s", note)
+	}
 	ring, err := ringLoads(b, nil, 1)
 	if err != nil {
 		return f, err

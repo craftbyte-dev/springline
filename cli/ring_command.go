@@ -70,6 +70,9 @@ func ringCommand(e env, args []string) error {
 	fmt.Fprintf(w, "ring weight\t%s\t%s\n", units.Kilonewtons(r.Weight()), units.Tonnes(r.Weight()))
 	whole := loads.Total(dead) * r.Width
 	fmt.Fprintf(w, "with fill\t%s\t%s\n", units.Kilonewtons(whole), units.Tonnes(whole))
+	for _, note := range b.Loads.Warnings() {
+		fmt.Fprintf(w, "note\t%s\n", note)
+	}
 	if err := w.Flush(); err != nil {
 		return err
 	}

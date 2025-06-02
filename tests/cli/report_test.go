@@ -54,3 +54,18 @@ func TestReportInMarkdown(t *testing.T) {
 		t.Errorf("%+v", heavy)
 	}
 }
+
+func TestReportNotesShallowFill(t *testing.T) {
+	shallow := strings.Replace(millLane, `"depth": "500 mm"`, `"depth": "200 mm"`, 1)
+	r := run("report", "--axle", "1t", bridgeFile(t, shallow))
+	if !strings.Contains(r.out, "note: only 200 mm of fill over the crown") {
+		t.Errorf("%+v", r)
+	}
+	ring := run("ring", bridgeFile(t, shallow))
+	if ring.code != cli.OK || !strings.Contains(ring.out, "note         only 200 mm") {
+		t.Errorf("%+v", ring)
+	}
+	if r := run("ring", bridgeFile(t, millLane)); strings.Contains(r.out, "note") {
+		t.Errorf("Mill Lane has fill enough: %s", r.out)
+	}
+}
