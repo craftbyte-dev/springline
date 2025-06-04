@@ -263,3 +263,14 @@ func TestWarningsAboutTheFill(t *testing.T) {
 		}
 	}
 }
+
+func TestScalingLoads(t *testing.T) {
+	ls := []loads.Load{{X: 1, V: 10}, {X: 3, V: 0}, {X: 5, V: 4}}
+	got := loads.Scale(ls, 1.5)
+	if len(got) != 3 || got[0] != (loads.Load{X: 1, V: 15}) || got[1] != (loads.Load{X: 3, V: 0}) || got[2] != (loads.Load{X: 5, V: 6}) {
+		t.Errorf("%v", got)
+	}
+	if ls[0].V != 10 {
+		t.Error("scaling changed the loads it was given")
+	}
+}

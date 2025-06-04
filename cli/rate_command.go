@@ -13,7 +13,7 @@ import (
 func init() {
 	register("rate", command{
 		summary: "which lorries may cross: each one's collapse factor against the factors wanted",
-		usage:   "springline rate [--live 1.5] [--analysis 1.1] [--masonry 2.0] [--convoy N --gap 5 m] [--step 0.25] <bridge.json>",
+		usage:   "springline rate [--live 1.5] [--analysis 1.1] [--masonry 2.0] [--dead 1.2] [--convoy N --gap 5 m] [--step 0.25] <bridge.json>",
 		run:     rateCommand,
 	})
 }
@@ -24,6 +24,7 @@ func rateCommand(e env, args []string) error {
 	fs.Float64Var(&f.Live, "live", f.Live, "partial factor on the live load")
 	fs.Float64Var(&f.Analysis, "analysis", f.Analysis, "partial factor on the analysis")
 	fs.Float64Var(&f.Masonry, "masonry", f.Masonry, "partial factor on the masonry")
+	fs.Float64Var(&f.Dead, "dead", f.Dead, "partial factor on the dead load, used where it is the worse")
 	step := fs.Float64("step", 0.25, "move the vehicles this many metres at a time")
 	convoy := fs.Int("convoy", 1, "rate each vehicle as a queue of this many")
 	gapText := fs.String("gap", "5 m", "the gap between vehicles in a queue")
@@ -51,16 +52,26 @@ func rateCommand(e env, args []string) error {
 		return err
 	}
 	names := vehicles.Names()
+	worseFactored := false
 	weights := make([]float64, len(names))
 	factors := make([]float64, len(names))
 	for i, n := range names {
 		one, _ := vehicles.Lookup(n)
 		v, _ := vehicles.Convoy(one, *convoy, gap)
-		m, _, err := collapseOf(b, v, *step)
-		if err != nil {
-			return err
+		cases := f.DeadCases()
+		found := make([]float64, len(cases))
+		for k, d := range cases {
+			m, _, err := collapseAt(b, v, *step, d)
+			if err != nil {
+				return err
+			}
+			found[k] = m.Factor
 		}
-		weights[i], factors[i] = v.Weight(), m.Factor
+		factor, at, _ := rating.Worst(found, cases)
+		weights[i], factors[i] = v.Weight(), factor
+		if at != 1 {
+			worseFactored = true
+		}
 	}
 	rs, _ := rating.Rate(names, weights, factors, f)
 	if *asCSV {
@@ -82,6 +93,9 @@ func rateCommand(e env, args []string) error {
 	}
 	if err := w.Flush(); err != nil {
 		return err
+	}
+	if worseFactored {
+		fmt.Fprintf(e.stdout, "the dead load factored by %.2f is the worse for some vehicles, and is used for them\n", f.Dead)
 	}
 	h, ok := rating.Heaviest(rs)
 	if !ok {

@@ -39,3 +39,38 @@ func TestRate(t *testing.T) {
 		t.Error("bad factors")
 	}
 }
+
+func TestDeadLoadCases(t *testing.T) {
+	if c := rating.Default.DeadCases(); len(c) != 2 || c[0] != 1 || c[1] != 1.2 {
+		t.Errorf("default cases %v", c)
+	}
+	for _, d := range []float64{0, 1} {
+		if c := (rating.Factors{Live: 1, Analysis: 1, Masonry: 1, Dead: d}).DeadCases(); len(c) != 1 || c[0] != 1 {
+			t.Errorf("a dead factor of %v: %v", d, c)
+		}
+	}
+	if _, err := (rating.Factors{Live: 1, Analysis: 1, Masonry: 1, Dead: 0.9}).Required(); !errors.Is(err, rating.ErrRating) {
+		t.Error("a dead load factor below one")
+	}
+	// the dead load factor does not change what a vehicle needs, only where it is found
+	if r, _ := (rating.Factors{Live: 1.5, Analysis: 1.1, Masonry: 2, Dead: 1.5}).Required(); math.Abs(r-3.3) > 1e-12 {
+		t.Errorf("required %v", r)
+	}
+}
+
+func TestWorstOfTheDeadLoadCases(t *testing.T) {
+	f, d, err := rating.Worst([]float64{3.9, 4.4}, []float64{1, 1.2})
+	if err != nil || f != 3.9 || d != 1 {
+		t.Errorf("a dead load that steadies the arch: %v at %v, %v", f, d, err)
+	}
+	f, d, _ = rating.Worst([]float64{3.9, 3.1}, []float64{1, 1.2})
+	if f != 3.1 || d != 1.2 {
+		t.Errorf("a dead load that hurts the arch: %v at %v", f, d)
+	}
+	if _, _, err := rating.Worst(nil, nil); !errors.Is(err, rating.ErrRating) {
+		t.Error("no cases at all")
+	}
+	if _, _, err := rating.Worst([]float64{1}, []float64{1, 1.2}); !errors.Is(err, rating.ErrRating) {
+		t.Error("cases and factors that do not match")
+	}
+}

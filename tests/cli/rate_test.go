@@ -1,6 +1,7 @@
 package cli_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -39,4 +40,37 @@ func TestRateQueues(t *testing.T) {
 			t.Errorf("%v: %+v", bad, r)
 		}
 	}
+}
+
+func TestDeadLoadFactor(t *testing.T) {
+	path := bridgeFile(t, millLane)
+	plain := run("collapse", "--axle", "11.5t", path)
+	heavier := run("collapse", "--axle", "11.5t", "--dead", "1.5", path)
+	// more weight over Mill Lane steadies the ring, so it takes a bigger axle to fail it
+	if plain.code != cli.OK || heavier.code != cli.OK || !strings.Contains(heavier.out, "with the dead load multiplied by 1.50") ||
+		collapseFactor(t, heavier.out) <= collapseFactor(t, plain.out) {
+		t.Errorf("%s\n%s", plain.out, heavier.out)
+	}
+	// so the rating keeps the unfactored dead load and says nothing of the factor
+	rated, unfactored := run("rate", path), run("rate", "--dead", "1", path)
+	if rated.out != unfactored.out || strings.Contains(rated.out, "factored by") {
+		t.Errorf("%s\n%s", rated.out, unfactored.out)
+	}
+	for _, bad := range [][]string{{"rate", "--dead", "0.8", path}, {"collapse", "--dead", "0", path}} {
+		if r := run(bad...); r.code != cli.Usage {
+			t.Errorf("%v: %+v", bad, r)
+		}
+	}
+}
+
+func collapseFactor(t *testing.T, out string) float64 {
+	t.Helper()
+	var f float64
+	for _, line := range strings.Split(out, "\n") {
+		if _, err := fmt.Sscanf(line, "collapse factor %f", &f); err == nil {
+			return f
+		}
+	}
+	t.Fatalf("no collapse factor in %q", out)
+	return 0
 }

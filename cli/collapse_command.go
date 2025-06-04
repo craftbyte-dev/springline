@@ -14,7 +14,7 @@ import (
 func init() {
 	register("collapse", command{
 		summary: "the load that fails the ring by four hinges, rolled across the span",
-		usage:   "springline collapse [--axle LOAD | --vehicle NAME] [--convoy N --gap 5 m] [--step 0.25] [--required F] [--separated N] <bridge.json>",
+		usage:   "springline collapse [--axle LOAD | --vehicle NAME] [--convoy N --gap 5 m] [--step 0.25] [--required F] [--separated N] [--dead 1.0] <bridge.json>",
 		run:     collapseCommand,
 	})
 }
@@ -36,9 +36,17 @@ func standsAlone(e env, b config.Bridge) error {
 // collapseOf rolls the vehicle over the bridge and finds the mechanism needing the
 // least multiple of it.
 func collapseOf(b config.Bridge, v vehicles.Vehicle, step float64) (mechanism.Mechanism, float64, error) {
+	return collapseAt(b, v, step, 1)
+}
+
+// collapseAt is the collapse with the dead load multiplied by a factor.
+func collapseAt(b config.Bridge, v vehicles.Vehicle, step, deadFactor float64) (mechanism.Mechanism, float64, error) {
 	dead, err := b.Loads.Dead()
 	if err != nil {
 		return mechanism.Mechanism{}, 0, err
+	}
+	if deadFactor != 1 {
+		dead = loads.Scale(dead, deadFactor)
 	}
 	ring := thrust.FromBridge(b.Loads.Ring, b.Loads.Pieces(), dead)
 	span := b.Shape.Span
@@ -58,6 +66,7 @@ func collapseCommand(e env, args []string) error {
 	asJSON := fs.Bool("json", false, "write the mechanism as JSON")
 	convoy := fs.Int("convoy", 1, "this many of the vehicle in a line")
 	gapText := fs.String("gap", "5 m", "the gap between vehicles in a convoy")
+	deadFactor := fs.Float64("dead", 1, "multiply the dead load by this")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -94,7 +103,10 @@ func collapseCommand(e env, args []string) error {
 	if err := standsAlone(e, b); err != nil {
 		return err
 	}
-	m, at, err := collapseOf(b, v, *step)
+	if !(*deadFactor > 0) {
+		return usagef("--dead multiplies the dead load and must be above nought")
+	}
+	m, at, err := collapseAt(b, v, *step, *deadFactor)
 	if err != nil {
 		return err
 	}
@@ -108,6 +120,9 @@ func collapseCommand(e env, args []string) error {
 		return nil
 	}
 	fmt.Fprintf(e.stdout, "%s under a %s of %s\n", b.Name, v.Name, units.Tonnes(v.Weight()))
+	if *deadFactor != 1 {
+		fmt.Fprintf(e.stdout, "with the dead load multiplied by %.2f\n", *deadFactor)
+	}
 	fmt.Fprintf(e.stdout, "collapse factor %.2f with the front axle %s from the left springing\n", m.Factor, units.Metres(at))
 	fmt.Fprintf(e.stdout, "the ring fails under %s\n", units.Tonnes(m.Factor*v.Weight()))
 	for i, h := range m.Hinges {

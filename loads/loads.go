@@ -273,6 +273,15 @@ func (b Bridge) Spread(depth float64) float64 {
 	return road*tan(angle) + (depth-road)*tan(b.Dispersal)
 }
 
+// Scale is a set of loads each multiplied by a factor, along the same lines.
+func Scale(ls []Load, factor float64) []Load {
+	out := make([]Load, len(ls))
+	for i, l := range ls {
+		out[i] = Load{X: l.X, V: l.V * factor}
+	}
+	return out
+}
+
 // Add combines two sets of loads on the same voussoirs, the second scaled by `factor`.
 func Add(a, b []Load, factor float64) []Load {
 	out := make([]Load, len(a))
