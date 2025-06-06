@@ -51,12 +51,12 @@ func rateCommand(e env, args []string) error {
 	if err := standsAlone(e, b); err != nil {
 		return err
 	}
-	names := vehicles.Names()
+	names := vehicles.NamesWith(b.Vehicles)
 	worseFactored := false
 	weights := make([]float64, len(names))
 	factors := make([]float64, len(names))
 	for i, n := range names {
-		one, _ := vehicles.Lookup(n)
+		one, _ := vehicles.Find(b.Vehicles, n)
 		v, _ := vehicles.Convoy(one, *convoy, gap)
 		cases := f.DeadCases()
 		found := make([]float64, len(cases))

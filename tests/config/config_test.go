@@ -202,3 +202,39 @@ func TestRoadDispersal(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+func TestVehiclesInTheFile(t *testing.T) {
+	text := strings.Replace(millLane, `"analysis": {"voussoirs": 30}`, `"analysis": {"voussoirs": 30},
+  "vehicles": [
+    {"name": "milk tanker", "axles": ["7 t", "11.5 t", "8 t"], "gaps": ["3.4 m", "1.35 m"]},
+    {"name": "tractor", "axles": ["40 kN", "60 kN"], "gaps": ["2.6 m"]}
+  ]`, 1)
+	b, err := config.Parse([]byte(text), "b.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(b.Vehicles) != 2 || b.Vehicles[1].Name != "tractor" || b.Vehicles[1].Weight() != 100 {
+		t.Fatalf("%+v", b.Vehicles)
+	}
+	if !testkit.Within(b.Vehicles[0].Weight(), 26.5*9.80665, 1e-9) || b.Vehicles[0].Length() != 4.75 {
+		t.Errorf("%+v", b.Vehicles[0])
+	}
+	plain, _ := config.Parse([]byte(millLane), "b.json")
+	if len(plain.Vehicles) != 0 {
+		t.Errorf("a file with no vehicles: %v", plain.Vehicles)
+	}
+	bad := map[string]string{
+		`{"name": "44T artic", "axles": ["7 t"], "gaps": []}`:                                            `vehicles[0].name: "44T artic" is a vehicle every bridge knows`,
+		`{"name": "cart", "axles": ["heavy"], "gaps": []}`:                                               "vehicles[0].axles[0]:",
+		`{"name": "cart", "axles": ["1 t", "1 t"], "gaps": ["far"]}`:                                     "vehicles[0].gaps[0]:",
+		`{"name": "cart", "axles": ["1 t", "1 t"], "gaps": []}`:                                          "vehicles[0]: the cart has 2 axles",
+		`{"name": "cart", "axles": ["1 t"], "gaps": []}, {"name": "Cart", "axles": ["2 t"], "gaps": []}`: `vehicles[1].name: "Cart" is given twice`,
+		`{"name": "cart", "axles": ["1 t"], "wheels": 4}`:                                                "wheels: is not a field",
+	}
+	for v, want := range bad {
+		text := strings.Replace(millLane, `"analysis": {"voussoirs": 30}`, `"analysis": {"voussoirs": 30}, "vehicles": [`+v+`]`, 1)
+		if _, err := config.Parse([]byte(text), "b.json"); !errors.Is(err, config.ErrConfig) || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s\n  gave %v, want %q", v, err, want)
+		}
+	}
+}

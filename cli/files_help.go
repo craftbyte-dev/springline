@@ -35,4 +35,8 @@ degrees or kPa as the field asks.
   mexe.joints.mortar     the factors of the MEXE method
   abutment.height, abutment.base, abutment.top, abutment.masonry, abutment.friction,
   abutment.bearing, abutment.backing   the abutments each springing stands on
+  vehicles               more vehicles to rate and roll across, each with a name, its
+                         axles front first and the gaps between them:
+                         {"name": "milk tanker", "axles": ["7 t", "11.5 t", "8 t"],
+                          "gaps": ["3.4 m", "1.35 m"]}
 `

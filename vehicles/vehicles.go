@@ -5,6 +5,7 @@ package vehicles
 
 import (
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 
@@ -120,4 +121,55 @@ func Convoy(v Vehicle, n int, gap float64) (Vehicle, error) {
 		offset += v.Length() + gap
 	}
 	return out, nil
+}
+
+// New is a vehicle of the given axle loads, kN, front first, and the gap from each axle
+// to the next one behind it, m: one gap fewer than there are axles.
+func New(name string, axles, gaps []float64) (Vehicle, error) {
+	name = strings.TrimSpace(name)
+	switch {
+	case name == "":
+		return Vehicle{}, fmt.Errorf("a vehicle needs a name")
+	case len(axles) == 0:
+		return Vehicle{}, fmt.Errorf("the %s has no axles", name)
+	case len(gaps) != len(axles)-1:
+		return Vehicle{}, fmt.Errorf("the %s has %d axles and so %d gaps between them, not %d", name, len(axles), len(axles)-1, len(gaps))
+	}
+	v := Vehicle{Name: name, Axles: append([]float64(nil), axles...), Behind: []float64{0}}
+	for i, a := range axles {
+		if !(a > 0) || math.IsInf(a, 0) {
+			return Vehicle{}, fmt.Errorf("axle %d of the %s carries %g kN", i+1, name, a)
+		}
+	}
+	for i, g := range gaps {
+		if !(g > 0) || math.IsInf(g, 0) {
+			return Vehicle{}, fmt.Errorf("the gap behind axle %d of the %s is %g m", i+1, name, g)
+		}
+		v.Behind = append(v.Behind, v.Behind[i]+g)
+	}
+	return v, nil
+}
+
+// Find looks a vehicle up by name, ignoring case, among the extra ones first and then the
+// ones every bridge knows.
+func Find(extra []Vehicle, name string) (Vehicle, error) {
+	for _, v := range extra {
+		if strings.EqualFold(v.Name, strings.TrimSpace(name)) {
+			return v, nil
+		}
+	}
+	if v, err := Lookup(name); err == nil {
+		return v, nil
+	}
+	return Vehicle{}, fmt.Errorf("no vehicle %q; known: %s", name, strings.Join(NamesWith(extra), ", "))
+}
+
+// NamesWith lists the vehicles every bridge knows and the extra ones, in order.
+func NamesWith(extra []Vehicle) []string {
+	out := Names()
+	for _, v := range extra {
+		out = append(out, v.Name)
+	}
+	sort.Strings(out)
+	return out
 }

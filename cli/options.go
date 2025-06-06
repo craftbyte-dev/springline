@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/craftbyte-dev/springline/config"
 	"github.com/craftbyte-dev/springline/loads"
 	"github.com/craftbyte-dev/springline/units"
 	"github.com/craftbyte-dev/springline/vehicles"
@@ -52,10 +53,11 @@ func fractions(text string) ([3]float64, error) {
 	return out, nil
 }
 
-// vehicleOption is the vehicle named by --vehicle, or else a single axle of --axle.
-func vehicleOption(axle, vehicle string) (vehicles.Vehicle, error) {
+// vehicleOption is the vehicle named by --vehicle, among those the bridge file adds and
+// those every bridge knows, or else a single axle of --axle.
+func vehicleOption(b config.Bridge, axle, vehicle string) (vehicles.Vehicle, error) {
 	if vehicle != "" {
-		v, err := vehicles.Lookup(vehicle)
+		v, err := vehicles.Find(b.Vehicles, vehicle)
 		if err != nil {
 			return vehicles.Vehicle{}, usagef("%v", err)
 		}

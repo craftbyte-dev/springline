@@ -80,3 +80,49 @@ func TestConvoy(t *testing.T) {
 		t.Error("vehicles on top of each other")
 	}
 }
+
+func TestMakingAVehicle(t *testing.T) {
+	tanker, err := vehicles.New(" milk tanker ", []float64{70, 115, 80}, []float64{3.4, 1.35})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tanker.Name != "milk tanker" || tanker.Weight() != 265 || tanker.Length() != 4.75 || tanker.Behind[1] != 3.4 {
+		t.Errorf("%+v", tanker)
+	}
+	bad := []struct {
+		name        string
+		axles, gaps []float64
+		says        string
+	}{
+		{"", []float64{10}, nil, "needs a name"},
+		{"cart", nil, nil, "no axles"},
+		{"cart", []float64{10, 10}, nil, "2 axles and so 1 gaps"},
+		{"cart", []float64{10, 0}, []float64{2}, "axle 2 of the cart"},
+		{"cart", []float64{10, 10}, []float64{-2}, "the gap behind axle 1"},
+		{"cart", []float64{math.Inf(1)}, nil, "axle 1"},
+	}
+	for _, c := range bad {
+		if _, err := vehicles.New(c.name, c.axles, c.gaps); err == nil || !strings.Contains(err.Error(), c.says) {
+			t.Errorf("%+v: %v", c, err)
+		}
+	}
+}
+
+func TestFindingAVehicleTheBridgeAdds(t *testing.T) {
+	bus, _ := vehicles.New("School Bus", []float64{60, 110}, []float64{5.9})
+	extra := []vehicles.Vehicle{bus}
+	if v, err := vehicles.Find(extra, "school bus"); err != nil || v.Weight() != 170 {
+		t.Errorf("%+v %v", v, err)
+	}
+	if v, err := vehicles.Find(extra, "18T LORRY"); err != nil || v.Name != "18t lorry" {
+		t.Errorf("a known vehicle among the extra ones: %+v %v", v, err)
+	}
+	_, err := vehicles.Find(extra, "tractor")
+	if err == nil || !strings.Contains(err.Error(), "School Bus") || !strings.Contains(err.Error(), "44t artic") {
+		t.Errorf("%v", err)
+	}
+	names := vehicles.NamesWith(extra)
+	if len(names) != len(vehicles.Names())+1 || names[0] != "18t lorry" || names[len(names)-1] != "axle" {
+		t.Errorf("%v", names)
+	}
+}

@@ -28,15 +28,15 @@ func designCommand(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	v, err := vehicleOption(*axle, *vehicle)
-	if err != nil {
-		return err
-	}
 	inc, err := units.Parse(*round, units.Length)
 	if err != nil {
 		return usagef("--round: %v", err)
 	}
 	b, err := config.Read(path)
+	if err != nil {
+		return err
+	}
+	v, err := vehicleOption(b, *axle, *vehicle)
 	if err != nil {
 		return err
 	}

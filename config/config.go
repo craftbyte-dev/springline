@@ -19,6 +19,7 @@ import (
 	"github.com/craftbyte-dev/springline/material"
 	"github.com/craftbyte-dev/springline/mexe"
 	"github.com/craftbyte-dev/springline/units"
+	"github.com/craftbyte-dev/springline/vehicles"
 )
 
 // ErrConfig is wrapped by every error from a bridge file.
@@ -33,6 +34,7 @@ type File struct {
 	Analysis Analysis  `json:"analysis"`
 	Mexe     *Mexe     `json:"mexe"`
 	Abutment *Abutment `json:"abutment"`
+	Vehicles []Vehicle `json:"vehicles"`
 }
 
 // Arch is the shape of the intrados.
@@ -99,6 +101,8 @@ type Bridge struct {
 	Skew float64
 	// Abutment is nil when the file describes none.
 	Abutment *abutment.Abutment
+	// Vehicles are the ones the file adds to those every bridge knows.
+	Vehicles []vehicles.Vehicle
 }
 
 // barrel factors by masonry and fill factors by fill, as the method's tables give them
@@ -300,6 +304,9 @@ func (f File) Build() (Bridge, error) {
 		if b.Abutment, err = f.abutment(); err != nil {
 			return Bridge{}, err
 		}
+	}
+	if b.Vehicles, err = f.vehicles(); err != nil {
+		return Bridge{}, err
 	}
 	return b, nil
 }

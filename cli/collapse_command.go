@@ -59,7 +59,7 @@ func collapseAt(b config.Bridge, v vehicles.Vehicle, step, deadFactor float64) (
 func collapseCommand(e env, args []string) error {
 	fs := flags("collapse")
 	axle := fs.String("axle", "11.5t", "a single axle of this load")
-	vehicle := fs.String("vehicle", "", "a vehicle by name: "+fmt.Sprint(vehicles.Names()))
+	vehicle := fs.String("vehicle", "", "a vehicle by name: "+fmt.Sprint(vehicles.Names())+", or one the bridge file adds")
 	step := fs.Float64("step", 0.25, "move the load this many metres at a time")
 	required := fs.Float64("required", 1, "the factor the ring must reach")
 	separated := fs.Int("separated", 1, "analyse the innermost of this many rings that have come apart")
@@ -74,20 +74,20 @@ func collapseCommand(e env, args []string) error {
 	if !(*step > 0) {
 		return usagef("--step must be above nought")
 	}
-	v, err := vehicleOption(*axle, *vehicle)
-	if err != nil {
-		return err
-	}
 	gap, err := units.Parse(*gapText, units.Length)
 	if err != nil {
 		return usagef("--gap: %v", err)
 	}
-	if v, err = vehicles.Convoy(v, *convoy, gap); err != nil {
-		return usagef("%v", err)
-	}
 	b, err := config.Read(path)
 	if err != nil {
 		return err
+	}
+	v, err := vehicleOption(b, *axle, *vehicle)
+	if err != nil {
+		return err
+	}
+	if v, err = vehicles.Convoy(v, *convoy, gap); err != nil {
+		return usagef("%v", err)
 	}
 	if *separated < 1 {
 		return usagef("--separated counts the rings, one or more")

@@ -47,7 +47,7 @@ func drawCommand(e env, args []string) error {
 	ring := thrust.FromBridge(b.Loads.Ring, pieces, dead)
 	switch {
 	case *collapse:
-		v, err := vehicleOption(*axle, *vehicle)
+		v, err := vehicleOption(b, *axle, *vehicle)
 		if err != nil {
 			return err
 		}

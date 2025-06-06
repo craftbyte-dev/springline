@@ -74,3 +74,25 @@ func collapseFactor(t *testing.T, out string) float64 {
 	t.Fatalf("no collapse factor in %q", out)
 	return 0
 }
+
+const withTanker = `"analysis": {"voussoirs": 24},
+  "vehicles": [{"name": "milk tanker", "axles": ["7 t", "11.5 t", "8 t"], "gaps": ["3.4 m", "1.35 m"]}]`
+
+func TestVehiclesTheBridgeFileAdds(t *testing.T) {
+	text := strings.Replace(millLane, `"analysis": {"voussoirs": 24}`, withTanker, 1)
+	if text == millLane {
+		t.Fatal("the fixture has changed")
+	}
+	path := bridgeFile(t, text)
+	c := run("collapse", "--vehicle", "Milk Tanker", path)
+	if c.code != cli.OK || !strings.Contains(c.out, "under a milk tanker of 26.5 t") {
+		t.Errorf("%+v", c)
+	}
+	r := run("rate", "--step", "1", path)
+	if !strings.Contains(r.out, "milk tanker  26.5 t") {
+		t.Errorf("%+v", r)
+	}
+	if r := run("collapse", "--vehicle", "milk tanker", bridgeFile(t, millLane)); r.code != cli.Usage || !strings.Contains(r.err, "no vehicle") {
+		t.Errorf("a bridge that does not add it: %+v", r)
+	}
+}

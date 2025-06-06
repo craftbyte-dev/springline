@@ -49,7 +49,7 @@ func sensitivityCommand(e env, args []string) error {
 	if !(*by > 0 && *by < 100) || !(*step > 0) {
 		return usagef("--by is a percentage between 0 and 100 and --step above nought")
 	}
-	v, err := vehicleOption(*axle, "")
+	v, err := vehicleOption(config.Bridge{}, *axle, "")
 	if err != nil {
 		return err
 	}
