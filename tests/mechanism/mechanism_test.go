@@ -174,3 +174,26 @@ func TestScanInParallelGivesTheSameAnswer(t *testing.T) {
 		t.Errorf("in parallel %v at %v, in turn %v at %v", worst.Factor, at, best, where)
 	}
 }
+
+func TestEachPositionInOrder(t *testing.T) {
+	s := bridge(t, 0.3)
+	positions := []float64{7, 1, 4, 2}
+	ps, err := mechanism.Each(s.ring.Joints, s.dead, positions, s.liveAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, p := range ps {
+		live, _ := s.liveAt(positions[i])
+		m, _ := mechanism.Collapse(s.ring.Joints, s.dead, live)
+		if p.X != positions[i] || !p.OK || p.Mechanism.Factor != m.Factor {
+			t.Errorf("position %d: %+v, alone %v", i, p, m.Factor)
+		}
+	}
+	least, ok := mechanism.Least(ps)
+	if !ok || (least.X != 1 && least.X != 2 && least.X != 7) {
+		t.Errorf("least at %v", least.X)
+	}
+	if _, ok := mechanism.Least([]mechanism.Position{{X: 1}}); ok {
+		t.Error("a position where nothing fails")
+	}
+}

@@ -147,23 +147,26 @@ func try(hs [4]Hinge, pd, pl prefix) (Mechanism, bool) {
 	return Mechanism{Hinges: hs, Factor: factor, Rotations: [3]float64{w1, w2, w3}}, true
 }
 
-// Scan moves the live load across the span and finds where it fails the ring at the
-// least factor. liveAt gives the live loads for the load at a position. The positions
-// are tried in parallel; the result is the same as trying them in turn, the first of
-// equal factors winning.
-func Scan(joints []thrust.Joint, dead []loads.Load, positions []float64, liveAt func(x float64) ([]loads.Load, error)) (Mechanism, float64, error) {
-	type outcome struct {
-		m  Mechanism
-		ok bool
-	}
-	results := make([]outcome, len(positions))
+// Position is the collapse with the live load at one place; OK is false where no
+// mechanism forms, as when the load is off the span.
+type Position struct {
+	X         float64
+	Mechanism Mechanism
+	OK        bool
+}
+
+// Each moves the live load across the span and finds the collapse at every position, an
+// influence line of the collapse factor. liveAt gives the live loads for the load at a
+// position. The positions are tried in parallel and come back in the order given.
+func Each(joints []thrust.Joint, dead []loads.Load, positions []float64, liveAt func(x float64) ([]loads.Load, error)) ([]Position, error) {
+	results := make([]Position, len(positions))
 	// the live loads are worked out first, in order, so liveAt need not be safe to call
 	// from several goroutines at once
 	lives := make([][]loads.Load, len(positions))
 	for i, x := range positions {
 		live, err := liveAt(x)
 		if err != nil {
-			return Mechanism{}, 0, err
+			return nil, err
 		}
 		lives[i] = live
 	}
@@ -176,7 +179,7 @@ func Scan(joints []thrust.Joint, dead []loads.Load, positions []float64, liveAt 
 			defer wg.Done()
 			for i := range next {
 				m, err := Collapse(joints, dead, lives[i])
-				results[i] = outcome{m: m, ok: err == nil}
+				results[i] = Position{X: positions[i], Mechanism: m, OK: err == nil}
 			}
 		}()
 	}
@@ -185,15 +188,32 @@ func Scan(joints []thrust.Joint, dead []loads.Load, positions []float64, liveAt 
 	}
 	close(next)
 	wg.Wait()
-	worst := Mechanism{Factor: math.Inf(1)}
-	at := math.NaN()
-	for i, r := range results {
-		if r.ok && r.m.Factor < worst.Factor {
-			worst, at = r.m, positions[i]
+	return results, nil
+}
+
+// Least is the position failing the ring at the least factor, the first of equal factors
+// winning, and false when there is none.
+func Least(ps []Position) (Position, bool) {
+	best := Position{Mechanism: Mechanism{Factor: math.Inf(1)}}
+	found := false
+	for _, p := range ps {
+		if p.OK && p.Mechanism.Factor < best.Mechanism.Factor {
+			best, found = p, true
 		}
 	}
-	if math.IsNaN(at) {
+	return best, found
+}
+
+// Scan moves the live load across the span and finds where it fails the ring at the
+// least factor. The result is the same as trying the positions in turn.
+func Scan(joints []thrust.Joint, dead []loads.Load, positions []float64, liveAt func(x float64) ([]loads.Load, error)) (Mechanism, float64, error) {
+	ps, err := Each(joints, dead, positions, liveAt)
+	if err != nil {
+		return Mechanism{}, 0, err
+	}
+	p, ok := Least(ps)
+	if !ok {
 		return Mechanism{}, 0, fmt.Errorf("%w: no position of the load fails the ring", ErrMechanism)
 	}
-	return worst, at, nil
+	return p.Mechanism, p.X, nil
 }
