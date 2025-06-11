@@ -73,6 +73,28 @@ func (b Bridge) Separated(n int) (Bridge, error) {
 	return out, nil
 }
 
+// Saddle is the bridge strengthened with a slab of concrete cast over the back of the
+// ring, `depth` thick, in place of as much of the fill: the road stays where it was. The
+// saddle is taken to act with the ring as one, so the ring is that much thicker, at a
+// unit weight between the masonry's and the concrete's in the proportion of each.
+func (b Bridge) Saddle(depth, unitWeight float64) (Bridge, error) {
+	switch {
+	case !(depth > 0) || math.IsInf(depth, 0):
+		return Bridge{}, fmt.Errorf("%w: a saddle %g m thick", ErrLoad, depth)
+	case !(unitWeight > 0) || math.IsInf(unitWeight, 0):
+		return Bridge{}, fmt.Errorf("%w: a saddle of %g kN/m3", ErrLoad, unitWeight)
+	case depth > b.FillAtCrown-b.Surfacing+1e-12:
+		return Bridge{}, fmt.Errorf("%w: a saddle %g m thick does not fit in the %g m of fill under the road at the crown",
+			ErrLoad, depth, b.FillAtCrown-b.Surfacing)
+	}
+	out := b
+	t := b.Ring.Thickness
+	out.Ring.Thickness = t + depth
+	out.Ring.UnitWeight = (t*b.Ring.UnitWeight + depth*unitWeight) / (t + depth)
+	out.FillAtCrown = b.FillAtCrown - depth
+	return out, nil
+}
+
 // Check refuses a bridge whose loads cannot be worked out.
 func (b Bridge) Check() error {
 	switch {

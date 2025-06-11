@@ -274,3 +274,29 @@ func TestScalingLoads(t *testing.T) {
 		t.Error("scaling changed the loads it was given")
 	}
 }
+
+func TestASaddleOverTheRing(t *testing.T) {
+	b := bridge(t)
+	s, err := b.Saddle(0.2, 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !testkit.Within(s.Ring.Thickness, 0.65, 1e-12) || !testkit.Within(s.FillAtCrown, 0.3, 1e-12) {
+		t.Errorf("ring %v, fill %v", s.Ring.Thickness, s.FillAtCrown)
+	}
+	// 450 mm at 22 and 200 mm at 24
+	if want := (0.45*22 + 0.2*24) / 0.65; !testkit.Within(s.Ring.UnitWeight, want, 1e-12) {
+		t.Errorf("unit weight %v, want %v", s.Ring.UnitWeight, want)
+	}
+	if !testkit.Within(s.RoadLevel(), b.RoadLevel(), 1e-12) || b.Ring.Thickness != 0.45 {
+		t.Error("the road moved, or the bridge given was changed")
+	}
+	if _, err := b.Saddle(0.4, 24); err != nil {
+		t.Errorf("a saddle up to the surfacing: %v", err)
+	}
+	for _, c := range [][2]float64{{0.45, 24}, {0, 24}, {0.1, 0}, {math.Inf(1), 24}} {
+		if _, err := b.Saddle(c[0], c[1]); !errors.Is(err, loads.ErrLoad) {
+			t.Errorf("%v: %v", c, err)
+		}
+	}
+}
