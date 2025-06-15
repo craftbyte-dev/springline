@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/craftbyte-dev/springline/config"
@@ -59,6 +60,8 @@ type findings struct {
 	title   string
 	lines   []string
 	wanting []string
+	// the figures behind the lines, NaN where they were not worked out
+	geometric, mexe, collapse float64
 }
 
 func (f *findings) say(format string, a ...any) { f.lines = append(f.lines, fmt.Sprintf(format, a...)) }
@@ -101,7 +104,7 @@ func (f findings) markdown() string {
 
 // assess runs every check on the bridge for the given axle.
 func assess(b config.Bridge, load, step float64) (findings, error) {
-	f := findings{title: b.Name}
+	f := findings{title: b.Name, geometric: math.NaN(), mexe: math.NaN(), collapse: math.NaN()}
 	s, r := b.Shape, b.Loads.Ring
 	f.say("%s arch, %s span rising %s, ring %s (1 in %.0f)",
 		s.Kind, units.Metres(s.Span), units.Metres(s.Rise), units.Millimetres(r.Thickness), 1/r.ThicknessRatio())
@@ -125,6 +128,7 @@ func assess(b config.Bridge, load, step float64) (findings, error) {
 	if err != nil {
 		return f, err
 	}
+	f.geometric = gf
 	f.say("dead load: geometric factor of safety %.2f", gf)
 	if gf < 1 {
 		f.say("the ring cannot stand under its own weight; nothing more is worth working out")
@@ -135,6 +139,7 @@ func assess(b config.Bridge, load, step float64) (findings, error) {
 		f.want("a geometric factor of %.2f is below 2", gf)
 	}
 	if m, err := mexe.Assess(b.Mexe); err == nil {
+		f.mexe = m.Modified
 		f.say("MEXE: modified axle load %.1f t", m.Modified)
 		if m.Modified*units.Gravity < load {
 			f.want("MEXE allows %.1f t, less than %s", m.Modified, units.Tonnes(load))
@@ -146,6 +151,7 @@ func assess(b config.Bridge, load, step float64) (findings, error) {
 	if err != nil {
 		return f, err
 	}
+	f.collapse = mech.Factor
 	need, _ := rating.Default.Required()
 	f.say("collapse: a %s axle fails the ring %.2f times over, at %s", units.Tonnes(load), mech.Factor, units.Metres(at))
 	if mech.Factor < need {

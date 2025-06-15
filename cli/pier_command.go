@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"flag"
 	"fmt"
 
 	"github.com/craftbyte-dev/springline/config"
@@ -17,21 +18,10 @@ func init() {
 }
 
 // twoFiles reads options and the two bridge files named among them.
-func twoFiles(fs interface {
-	Parse([]string) error
-	Args() []string
-}, args []string) (string, string, error) {
-	var files []string
-	for {
-		if err := fs.Parse(args); err != nil {
-			return "", "", usagef("%v", err)
-		}
-		args = fs.Args()
-		if len(args) == 0 {
-			break
-		}
-		files = append(files, args[0])
-		args = args[1:]
+func twoFiles(fs *flag.FlagSet, args []string) (string, string, error) {
+	files, err := manyFiles(fs, args)
+	if err != nil {
+		return "", "", err
 	}
 	if len(files) != 2 {
 		return "", "", usagef("give the bridge files of the spans left and right of the pier, not %d files", len(files))

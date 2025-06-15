@@ -126,24 +126,32 @@ func flags(name string) *flag.FlagSet {
 
 // parse reads options and returns the one bridge file named after them.
 func parse(fs *flag.FlagSet, args []string) (string, error) {
-	// options may come after the file too, as people type them
-	var files []string
-	for {
-		if err := fs.Parse(args); err != nil {
-			if errors.Is(err, flag.ErrHelp) {
-				return "", err
-			}
-			return "", usagef("%v", err)
-		}
-		args = fs.Args()
-		if len(args) == 0 {
-			break
-		}
-		files = append(files, args[0])
-		args = args[1:]
+	files, err := manyFiles(fs, args)
+	if err != nil {
+		return "", err
 	}
 	if len(files) != 1 {
 		return "", usagef("give one bridge file, not %d", len(files))
 	}
 	return files[0], nil
+}
+
+// manyFiles reads options and returns the files named among them, in order. Options may
+// come after the files too, as people type them.
+func manyFiles(fs *flag.FlagSet, args []string) ([]string, error) {
+	var files []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				return nil, err
+			}
+			return nil, usagef("%v", err)
+		}
+		args = fs.Args()
+		if len(args) == 0 {
+			return files, nil
+		}
+		files = append(files, args[0])
+		args = args[1:]
+	}
 }
