@@ -15,7 +15,7 @@ import (
 func init() {
 	register("report", command{
 		summary: "every check at once: shape, thrust, MEXE, collapse and abutments",
-		usage:   "springline report [--axle 11.5t] [--step 0.5] [--markdown] <bridge.json>",
+		usage:   "springline report [--axle 11.5t] [--step 0.5] [--markdown | --json] <bridge.json>",
 		run:     reportCommand,
 	})
 }
@@ -25,6 +25,7 @@ func reportCommand(e env, args []string) error {
 	axle := fs.String("axle", "11.5t", "the axle the bridge must carry")
 	step := fs.Float64("step", 0.5, "move the axle this many metres at a time")
 	markdown := fs.Bool("markdown", false, "write the report as Markdown")
+	asJSON := fs.Bool("json", false, "write the report as JSON")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -36,6 +37,9 @@ func reportCommand(e env, args []string) error {
 	if !(*step > 0) {
 		return usagef("--step must be above nought")
 	}
+	if *markdown && *asJSON {
+		return usagef("give --markdown or --json, not both")
+	}
 	b, err := config.Read(path)
 	if err != nil {
 		return err
@@ -44,9 +48,14 @@ func reportCommand(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	if *markdown {
+	switch {
+	case *asJSON:
+		if err := writeJSON(e, rep.json(b, load)); err != nil {
+			return err
+		}
+	case *markdown:
 		fmt.Fprint(e.stdout, rep.markdown())
-	} else {
+	default:
 		fmt.Fprint(e.stdout, rep.text())
 	}
 	if len(rep.wanting) > 0 {
@@ -60,8 +69,52 @@ type findings struct {
 	title   string
 	lines   []string
 	wanting []string
+	notes   []string
 	// the figures behind the lines, NaN where they were not worked out
-	geometric, mexe, collapse float64
+	geometric, mexe, collapse, at, need float64
+	overturning, sliding                float64
+}
+
+type reportJSON struct {
+	Name      string   `json:"name"`
+	Shape     string   `json:"shape"`
+	Span      float64  `json:"span"`
+	Rise      float64  `json:"rise"`
+	Ring      float64  `json:"ring"`
+	Axle      float64  `json:"axleTonnes"`
+	Geometric *float64 `json:"geometricFactor"`
+	Mexe      *float64 `json:"mexeTonnes"`
+	Collapse  *float64 `json:"collapseFactor"`
+	At        *float64 `json:"collapseAt"`
+	Required  *float64 `json:"collapseRequired"`
+	Abutments *struct {
+		Overturning *float64 `json:"overturning"`
+		Sliding     *float64 `json:"sliding"`
+	} `json:"abutments,omitempty"`
+	Notes   []string `json:"notes"`
+	Wanting []string `json:"foundWanting"`
+}
+
+func (f findings) json(b config.Bridge, load float64) reportJSON {
+	out := reportJSON{
+		Name: b.Name, Shape: b.Shape.Kind, Span: b.Shape.Span, Rise: b.Shape.Rise, Ring: b.Loads.Ring.Thickness,
+		Axle: load / units.Gravity, Geometric: finite(f.geometric), Mexe: finite(f.mexe), Collapse: finite(f.collapse),
+		At: finite(f.at), Required: finite(f.need), Notes: f.notes, Wanting: f.wanting,
+	}
+	if !math.IsNaN(f.overturning) {
+		out.Abutments = &struct {
+			Overturning *float64 `json:"overturning"`
+			Sliding     *float64 `json:"sliding"`
+		}{finite(f.overturning), finite(f.sliding)}
+	}
+	// an empty list reads better than null to whoever takes the report in
+	if out.Notes == nil {
+		out.Notes = []string{}
+	}
+	if out.Wanting == nil {
+		out.Wanting = []string{}
+	}
+	return out
 }
 
 func (f *findings) say(format string, a ...any) { f.lines = append(f.lines, fmt.Sprintf(format, a...)) }
@@ -104,7 +157,8 @@ func (f findings) markdown() string {
 
 // assess runs every check on the bridge for the given axle.
 func assess(b config.Bridge, load, step float64) (findings, error) {
-	f := findings{title: b.Name, geometric: math.NaN(), mexe: math.NaN(), collapse: math.NaN()}
+	nan := math.NaN()
+	f := findings{title: b.Name, geometric: nan, mexe: nan, collapse: nan, at: nan, need: nan, overturning: nan, sliding: nan}
 	s, r := b.Shape, b.Loads.Ring
 	f.say("%s arch, %s span rising %s, ring %s (1 in %.0f)",
 		s.Kind, units.Metres(s.Span), units.Metres(s.Rise), units.Millimetres(r.Thickness), 1/r.ThicknessRatio())
@@ -119,6 +173,7 @@ func assess(b config.Bridge, load, step float64) (findings, error) {
 	}
 	for _, note := range b.Loads.Warnings() {
 		f.say("note: %s", note)
+		f.notes = append(f.notes, note)
 	}
 	ring, err := ringLoads(b, nil, 1)
 	if err != nil {
@@ -151,8 +206,8 @@ func assess(b config.Bridge, load, step float64) (findings, error) {
 	if err != nil {
 		return f, err
 	}
-	f.collapse = mech.Factor
 	need, _ := rating.Default.Required()
+	f.collapse, f.at, f.need = mech.Factor, at, need
 	f.say("collapse: a %s axle fails the ring %.2f times over, at %s", units.Tonnes(load), mech.Factor, units.Metres(at))
 	if mech.Factor < need {
 		f.want("a collapse factor of %.2f is below the %.2f wanted", mech.Factor, need)
@@ -166,6 +221,7 @@ func assess(b config.Bridge, load, step float64) (findings, error) {
 		if err != nil {
 			return f, err
 		}
+		f.overturning, f.sliding = c.Overturning, c.Sliding
 		f.say("abutments: overturning %s, sliding %s", ratio(c.Overturning), ratio(c.Sliding))
 		if !c.Safe(*b.Abutment, 2, 1.5) {
 			f.want("the abutments fall short under the dead load")

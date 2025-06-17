@@ -1,6 +1,8 @@
 package cli_test
 
 import (
+	"encoding/json"
+	"math"
 	"strings"
 	"testing"
 
@@ -67,5 +69,41 @@ func TestReportNotesShallowFill(t *testing.T) {
 	}
 	if r := run("ring", bridgeFile(t, millLane)); strings.Contains(r.out, "note") {
 		t.Errorf("Mill Lane has fill enough: %s", r.out)
+	}
+}
+
+func TestReportAsJSON(t *testing.T) {
+	var got struct {
+		Name      string
+		Span      float64
+		Axle      float64  `json:"axleTonnes"`
+		Geometric *float64 `json:"geometricFactor"`
+		Mexe      *float64 `json:"mexeTonnes"`
+		Collapse  *float64 `json:"collapseFactor"`
+		Required  *float64 `json:"collapseRequired"`
+		Abutments *struct{ Overturning *float64 }
+		Notes     []string
+		Wanting   []string `json:"foundWanting"`
+	}
+	r := run("report", "--json", "--axle", "1t", "--step", "1", bridgeFile(t, withAbutment(`{"height": "2.5 m", "base": "3 m", "friction": 0.8}`)))
+	if err := json.Unmarshal([]byte(r.out), &got); err != nil {
+		t.Fatalf("%v\n%s", err, r.out)
+	}
+	if got.Name != "Mill Lane Bridge" || got.Span != 8 || got.Axle != 1 || got.Geometric == nil || got.Mexe == nil ||
+		got.Collapse == nil || got.Required == nil || math.Abs(*got.Required-3.3) > 1e-9 || got.Abutments == nil || got.Abutments.Overturning == nil {
+		t.Errorf("%s", r.out)
+	}
+	if got.Notes == nil || got.Wanting == nil || !strings.Contains(r.out, `"foundWanting": [`) {
+		t.Errorf("empty lists come out as null: %s", r.out)
+	}
+	// a ring that cannot stand has no collapse figure and no abutments in its report
+	flat := `{"name": "Flat Arch", "arch": {"shape": "three-centred", "span": "10 m", "rise": "3 m"},
+	  "ring": {"thickness": "420 mm", "width": "5 m"}, "fill": {"depth": "450 mm", "surfacing": "100 mm"}}`
+	f := run("report", "--json", bridgeFile(t, flat))
+	if f.code != cli.Findings || !strings.Contains(f.out, `"collapseFactor": null`) || strings.Contains(f.out, `"abutments"`) {
+		t.Errorf("%+v", f)
+	}
+	if r := run("report", "--json", "--markdown", bridgeFile(t, millLane)); r.code != cli.Usage {
+		t.Errorf("%+v", r)
 	}
 }
