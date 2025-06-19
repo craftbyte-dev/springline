@@ -5,9 +5,12 @@ import (
 	"os"
 
 	"github.com/craftbyte-dev/springline/config"
+	"github.com/craftbyte-dev/springline/geom"
 	"github.com/craftbyte-dev/springline/loads"
+	"github.com/craftbyte-dev/springline/mechanism"
 	"github.com/craftbyte-dev/springline/svg"
 	"github.com/craftbyte-dev/springline/thrust"
+	"github.com/craftbyte-dev/springline/vehicles"
 )
 
 func init() {
@@ -51,40 +54,22 @@ func drawCommand(e env, args []string) error {
 		if err != nil {
 			return err
 		}
-		m, at, err := collapseOf(b, v, 0.25)
+		c, err := collapseDrawing(b, ring, dead, v)
 		if err != nil {
 			return err
 		}
-		live, err := b.Loads.Live(v.At(at, b.Shape.Span), b.EffectiveWidth)
-		if err != nil {
-			return err
+		if c.ok {
+			d.Line(c.line.Points, "fill:none;stroke:#c0392b;stroke-width:2")
 		}
-		r := ring
-		r.Loads = loads.Add(dead, live, m.Factor)
-		frac := func(outer bool) float64 {
-			if outer {
-				return 1
-			}
-			return 0
-		}
-		h := m.Hinges
-		if line, err := r.Between(h[0].Joint, frac(h[0].Outer), h[1].Joint, frac(h[1].Outer), h[3].Joint, frac(h[3].Outer)); err == nil {
-			d.Line(line.Points, "fill:none;stroke:#c0392b;stroke-width:2")
-		}
-		for i, hinge := range h {
+		for i, hinge := range c.m.Hinges {
 			d.Dot(hinge.At, 5, "fill:#c0392b")
 			d.Label(hinge.At, fmt.Sprint(i+1), "font-size:12px;fill:#c0392b")
 		}
-		for _, a := range v.At(at, b.Shape.Span) {
-			d.Dot(a.Point(b.Loads.RoadLevel()), 4, "fill:#2c3e50")
+		for _, a := range c.axles {
+			d.Dot(a, 4, "fill:#2c3e50")
 		}
 	case *which != "none":
-		var line thrust.Line
-		if *which == "safest" {
-			line, _, err = ring.Safest()
-		} else {
-			line, err = ring.Through(0.5, 0.5, 0.5)
-		}
+		line, err := chosenLine(ring, *which)
 		if err != nil {
 			return err
 		}
@@ -100,4 +85,51 @@ func drawCommand(e env, args []string) error {
 	}
 	fmt.Fprintf(e.stdout, "wrote %s\n", *out)
 	return nil
+}
+
+// chosenLine is the line of thrust a drawing asks for: the safest, or the one through the
+// middle of the springings and the crown.
+func chosenLine(ring thrust.Ring, which string) (thrust.Line, error) {
+	if which == "safest" {
+		line, _, err := ring.Safest()
+		return line, err
+	}
+	return ring.Through(0.5, 0.5, 0.5)
+}
+
+// collapsed is what a drawing shows of a collapse: the mechanism, the line of thrust
+// through its hinges when one can be drawn, and where the axles stand on the road.
+type collapsed struct {
+	m     mechanism.Mechanism
+	line  thrust.Line
+	ok    bool
+	axles []geom.Point
+}
+
+func collapseDrawing(b config.Bridge, ring thrust.Ring, dead []loads.Load, v vehicles.Vehicle) (collapsed, error) {
+	m, at, err := collapseOf(b, v, 0.25)
+	if err != nil {
+		return collapsed{}, err
+	}
+	on := v.At(at, b.Shape.Span)
+	live, err := b.Loads.Live(on, b.EffectiveWidth)
+	if err != nil {
+		return collapsed{}, err
+	}
+	r := ring
+	r.Loads = loads.Add(dead, live, m.Factor)
+	frac := func(outer bool) float64 {
+		if outer {
+			return 1
+		}
+		return 0
+	}
+	h := m.Hinges
+	out := collapsed{m: m}
+	out.line, err = r.Between(h[0].Joint, frac(h[0].Outer), h[1].Joint, frac(h[1].Outer), h[3].Joint, frac(h[3].Outer))
+	out.ok = err == nil
+	for _, a := range on {
+		out.axles = append(out.axles, a.Point(b.Loads.RoadLevel()))
+	}
+	return out, nil
 }

@@ -58,6 +58,32 @@ func (d *Drawing) Polyline(layer string, ps []geom.Point) {
 	d.pair(8, layer)
 }
 
+// Circle adds a circle about a centre on a layer.
+func (d *Drawing) Circle(layer string, c geom.Point, radius float64) {
+	d.layers[layer]++
+	d.count++
+	d.pair(0, "CIRCLE")
+	d.pair(8, layer)
+	d.pair(10, num(c.X))
+	d.pair(20, num(c.Y))
+	d.pair(30, "0.0")
+	d.pair(40, num(radius))
+}
+
+// Text adds a line of text on a layer, its bottom left corner at a point, its letters
+// the given height. A DXF value is one line, so any line breaks become spaces.
+func (d *Drawing) Text(layer string, at geom.Point, height float64, text string) {
+	d.layers[layer]++
+	d.count++
+	d.pair(0, "TEXT")
+	d.pair(8, layer)
+	d.pair(10, num(at.X))
+	d.pair(20, num(at.Y))
+	d.pair(30, "0.0")
+	d.pair(40, num(height))
+	d.pair(1, strings.Join(strings.Fields(text), " "))
+}
+
 // Ring adds the ring's soffit and back, its joints, the road and the springing line.
 func (d *Drawing) Ring(r arch.Ring, pieces []arch.Voussoir, road float64) {
 	const n = 200

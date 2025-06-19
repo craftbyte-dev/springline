@@ -36,3 +36,20 @@ func TestDrawingARing(t *testing.T) {
 		t.Error("the road at its level")
 	}
 }
+
+func TestCirclesAndText(t *testing.T) {
+	d := dxf.New()
+	d.Circle("HINGES", geom.P(2, 1.5), 0.1)
+	d.Text("TITLE", geom.P(0, 3), 0.25, "Mill Lane\nBridge")
+	if n, layers := d.Entities(); n != 2 || layers != 2 {
+		t.Errorf("%d entities on %d layers", n, layers)
+	}
+	out := d.String()
+	if !strings.Contains(out, "0\nCIRCLE\n8\nHINGES\n10\n2.000000\n20\n1.500000\n30\n0.0\n40\n0.100000\n") {
+		t.Errorf("circle:\n%s", out)
+	}
+	// a value is one line in a DXF file
+	if !strings.Contains(out, "0\nTEXT\n8\nTITLE\n10\n0.000000\n20\n3.000000\n30\n0.0\n40\n0.250000\n1\nMill Lane Bridge\n") {
+		t.Errorf("text:\n%s", out)
+	}
+}
