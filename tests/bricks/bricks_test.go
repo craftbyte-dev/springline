@@ -3,6 +3,7 @@ package bricks_test
 import (
 	"errors"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/craftbyte-dev/springline/arch"
@@ -71,5 +72,49 @@ func TestBadSettings(t *testing.T) {
 	}
 	if _, err := bricks.SetOut(ring(t, 4, 0.05), bricks.Default); !errors.Is(err, bricks.ErrBricks) {
 		t.Error("a ring too thin for a brick")
+	}
+}
+
+func TestMortarMaterials(t *testing.T) {
+	m, err := bricks.LookupMix(" NHL 3.5 ")
+	if err != nil || m.Sand != 2.5 {
+		t.Fatalf("%+v %v", m, err)
+	}
+	binder, bags, sand := m.Materials(1)
+	// 1.3 m3 of dry parts, one in 3.5 of it lime at 700 kg/m3, the rest sand at 1600
+	if !testkit.Within(binder, 1.3/3.5*700, 1e-9) || bags != 11 || !testkit.Within(sand, 1.3*2.5/3.5*1600, 1e-9) {
+		t.Errorf("%v kg in %d bags, %v kg of sand", binder, bags, sand)
+	}
+	if b, n, s := m.Materials(0); b != 0 || n != 0 || s != 0 {
+		t.Error("no mortar takes nothing")
+	}
+	// a richer mix takes more binder for the same mortar
+	rich, _ := bricks.LookupMix("nhl 5")
+	if b, _, _ := rich.Materials(1); b <= binder {
+		t.Errorf("nhl 5 at 1 to 2 takes %v kg, nhl 3.5 at 1 to 2.5 %v kg", b, binder)
+	}
+	if _, err := bricks.LookupMix("putty"); !errors.Is(err, bricks.ErrBricks) || !strings.Contains(err.Error(), "cement lime") {
+		t.Errorf("%v", err)
+	}
+}
+
+func TestOrderingBricks(t *testing.T) {
+	cases := []struct {
+		n     int
+		waste float64
+		pack  int
+		want  int
+	}{
+		{1000, 0.05, 1, 1050},
+		{1000, 0.05, 500, 1500},
+		{1000, 0, 500, 1000},
+		{999, 0.1, 1, 1099},
+		{10, -1, 1, 10},
+		{0, 0.05, 500, 0},
+	}
+	for _, c := range cases {
+		if got := bricks.Order(c.n, c.waste, c.pack); got != c.want {
+			t.Errorf("%+v: %d", c, got)
+		}
 	}
 }

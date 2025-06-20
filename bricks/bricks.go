@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 
 	"github.com/craftbyte-dev/springline/arch"
 )
@@ -98,4 +99,72 @@ func Count(r arch.Ring, cs []Course, s Setting) (bricks int, mortar float64) {
 	}
 	brickVolume := float64(bricks) * s.Brick.Length * s.Brick.Width * s.Brick.Height
 	return bricks, math.Max(0, r.Area()*r.Width-brickVolume)
+}
+
+// Mix is a mortar of one binder and sand, by volume.
+type Mix struct {
+	Name string
+	// Sand is the parts of sand to each part of binder.
+	Sand float64
+	// Density of the binder as it comes in the bag, kg/m3.
+	Density float64
+}
+
+// Mixes are the mortars a brick arch is usually laid in: natural hydraulic limes for
+// old work and repairs, and a cement lime mortar.
+var Mixes = []Mix{
+	{"nhl 2", 3, 600},
+	{"nhl 3.5", 2.5, 700},
+	{"nhl 5", 2, 800},
+	{"cement lime", 3, 1000},
+}
+
+// LookupMix finds a mortar by name, ignoring case.
+func LookupMix(name string) (Mix, error) {
+	for _, m := range Mixes {
+		if strings.EqualFold(m.Name, strings.TrimSpace(name)) {
+			return m, nil
+		}
+	}
+	names := make([]string, len(Mixes))
+	for i, m := range Mixes {
+		names[i] = m.Name
+	}
+	return Mix{}, fmt.Errorf("%w: no mortar %q; known: %s", ErrBricks, name, strings.Join(names, ", "))
+}
+
+// Bulking is how much more dry material a cubic metre of mortar takes: the binder fills
+// the spaces in the sand, so the dry parts add up to more than the mortar they make.
+const Bulking = 1.3
+
+// SandDensity is the weight of damp building sand, kg/m3.
+const SandDensity = 1600
+
+// BagWeight is the weight of one bag of binder, kg.
+const BagWeight = 25
+
+// Materials is what a volume of mortar takes to make: the binder in kg and in bags, and
+// the sand in kg.
+func (m Mix) Materials(volume float64) (binder float64, bags int, sand float64) {
+	if !(volume > 0) {
+		return 0, 0, 0
+	}
+	dry := volume * Bulking
+	binderVolume := dry / (1 + m.Sand)
+	binder = binderVolume * m.Density
+	sand = (dry - binderVolume) * SandDensity
+	return binder, int(math.Ceil(binder/BagWeight - 1e-9)), sand
+}
+
+// Order is how many bricks to buy for a ring that takes n, allowing a fraction more for
+// breakage and cutting, rounded up to whole packs.
+func Order(n int, waste float64, pack int) int {
+	if n <= 0 {
+		return 0
+	}
+	want := int(math.Ceil(float64(n)*(1+math.Max(0, waste)) - 1e-9))
+	if pack <= 1 {
+		return want
+	}
+	return (want + pack - 1) / pack * pack
 }
