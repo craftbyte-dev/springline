@@ -10,6 +10,7 @@ import (
 	"io"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/craftbyte-dev/springline/version"
 )
@@ -114,14 +115,52 @@ func help(e env, rest []string) int {
 		return Usage
 	}
 	fmt.Fprintf(e.stdout, "%s\n\nusage: %s\n", c.summary, c.usage)
+	if opts := optionsOf(rest[0]); len(opts) > 0 {
+		fmt.Fprintln(e.stdout, "\noptions:")
+		for _, f := range opts {
+			line := "  --" + f.Name
+			if f.DefValue != "" && f.DefValue != "false" && f.DefValue != "[]" {
+				line += " " + f.DefValue
+			}
+			fmt.Fprintf(e.stdout, "%-24s %s\n", line, f.Usage)
+		}
+	}
 	return OK
 }
+
+// defined keeps the last flag set each command made, so help and completion can list a
+// command's options without each command listing them twice.
+var defined = struct {
+	sync.Mutex
+	sets map[string]*flag.FlagSet
+}{sets: map[string]*flag.FlagSet{}}
 
 // flags makes a flag set whose errors come back as usage errors rather than printing.
 func flags(name string) *flag.FlagSet {
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
+	defined.Lock()
+	defined.sets[name] = fs
+	defined.Unlock()
 	return fs
+}
+
+// optionsOf runs a command for its help alone, which defines its options and stops, and
+// returns them in order of name.
+func optionsOf(name string) []*flag.Flag {
+	c, ok := commands[name]
+	if !ok {
+		return nil
+	}
+	_ = c.run(env{stdin: strings.NewReader(""), stdout: io.Discard, stderr: io.Discard}, []string{"-h"})
+	defined.Lock()
+	fs := defined.sets[name]
+	defined.Unlock()
+	var out []*flag.Flag
+	if fs != nil {
+		fs.VisitAll(func(f *flag.Flag) { out = append(out, f) })
+	}
+	return out
 }
 
 // parse reads options and returns the one bridge file named after them.
