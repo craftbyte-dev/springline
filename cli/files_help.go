@@ -39,4 +39,7 @@ degrees or kPa as the field asks.
                          axles front first and the gaps between them:
                          {"name": "milk tanker", "axles": ["7 t", "11.5 t", "8 t"],
                           "gaps": ["3.4 m", "1.35 m"]}
+  inspection.date, inspection.by, inspection.notes
+                         the last visit, the date written 2025-03-04
+  inspection.cracks      the cracks found then, as POSITION:FACE, such as "2.1 m:soffit"
 `

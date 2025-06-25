@@ -13,7 +13,7 @@ import (
 func init() {
 	register("cracks", command{
 		summary: "which cause best explains the cracks found on an inspection",
-		usage:   "springline cracks --crack 2.1:soffit [--crack ...] [--tolerance 0.5 m] [--axle 11.5t] <bridge.json>",
+		usage:   "springline cracks [--crack 2.1:soffit ...] [--tolerance 0.5 m] [--axle 11.5t] <bridge.json>",
 		run:     cracksCommand,
 	})
 }
@@ -41,12 +41,16 @@ func cracksCommand(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	if len(found) == 0 {
-		return usagef("give the cracks found with --crack, such as --crack 2.1:soffit")
-	}
 	b, err := config.Read(path)
 	if err != nil {
 		return err
+	}
+	// the cracks of the last inspection, and any found since
+	if b.Inspection != nil {
+		found = append(append(crackFlags(nil), b.Inspection.Cracks...), found...)
+	}
+	if len(found) == 0 {
+		return usagef("give the cracks found with --crack, such as --crack 2.1:soffit, or record them in the bridge file")
 	}
 	tolerance := b.Shape.Span / 10
 	if *tolText != "" {
@@ -99,6 +103,9 @@ func cracksCommand(e env, args []string) error {
 		return strings.Join(parts, ", ")
 	}
 	fmt.Fprintf(e.stdout, "%s: %d cracks found, matched within %s\n", b.Name, len(found), units.Metres(tolerance))
+	if b.Inspection != nil {
+		fmt.Fprintf(e.stdout, "%s\n", b.Inspection.Summary())
+	}
 	for _, f := range fits {
 		fmt.Fprintf(e.stdout, "%s: explains %d of %d\n", f.Pattern.Cause, len(f.Explained), len(found))
 		if len(f.Missing) > 0 {

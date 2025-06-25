@@ -238,3 +238,42 @@ func TestVehiclesInTheFile(t *testing.T) {
 		}
 	}
 }
+
+func TestAnInspectionInTheFile(t *testing.T) {
+	text := strings.Replace(millLane, `"analysis": {"voussoirs": 30}`, `"analysis": {"voussoirs": 30},
+  "inspection": {"date": "2025-03-04", "by": " A. Mason ", "cracks": ["4 m:soffit", "1200 mm:back"], "notes": "spalling at the left haunch"}`, 1)
+	b, err := config.Parse([]byte(text), "b.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := b.Inspection
+	if in == nil || in.Date.Format("2006-01-02") != "2025-03-04" || in.By != "A. Mason" || len(in.Cracks) != 2 || !in.Cracks[0].Soffit || in.Cracks[1].X != 1.2 {
+		t.Fatalf("%+v", in)
+	}
+	if s := in.Summary(); s != "inspected 2025-03-04 by A. Mason: 2 cracks recorded" {
+		t.Errorf("%q", s)
+	}
+	plain, _ := config.Parse([]byte(millLane), "b.json")
+	if plain.Inspection != nil {
+		t.Error("a file with no inspection")
+	}
+	bad := map[string]string{
+		`{"by": "me"}`:                                  "inspection.date: is needed",
+		`{"date": "4 March 2025"}`:                      `inspection.date: "4 March 2025" is not a date`,
+		`{"date": "2025-03-04", "cracks": ["4 m"]}`:     "inspection.cracks[0]: survey",
+		`{"date": "2025-03-04", "cracks": ["30:back"]}`: "inspection.cracks[0]: 30 m is off a span of 8 m",
+		`{"date": "2025-03-04", "weather": "wet"}`:      "weather: is not a field",
+	}
+	for v, want := range bad {
+		text := strings.Replace(millLane, `"analysis": {"voussoirs": 30}`, `"analysis": {"voussoirs": 30}, "inspection": `+v, 1)
+		if _, err := config.Parse([]byte(text), "b.json"); !errors.Is(err, config.ErrConfig) || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s\n  gave %v, want %q", v, err, want)
+		}
+	}
+	for n, want := range map[int]string{0: ": no cracks recorded", 1: ": 1 crack recorded"} {
+		one := config.Inspected{Date: in.Date, Cracks: in.Cracks[:n]}
+		if s := one.Summary(); s != "inspected 2025-03-04"+want {
+			t.Errorf("%q", s)
+		}
+	}
+}

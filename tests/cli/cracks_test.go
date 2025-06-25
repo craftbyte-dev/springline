@@ -34,3 +34,23 @@ func TestCracks(t *testing.T) {
 		}
 	}
 }
+
+func TestCracksFromTheInspection(t *testing.T) {
+	text := strings.Replace(millLane, `"analysis": {"voussoirs": 24}`, `"analysis": {"voussoirs": 24},
+  "inspection": {"date": "2025-03-04", "by": "A. Mason", "cracks": ["4 m:soffit"], "notes": "damp at the crown"}`, 1)
+	path := bridgeFile(t, text)
+	r := run("cracks", path)
+	if r.code != cli.OK || !strings.Contains(r.out, "inspected 2025-03-04 by A. Mason: 1 crack recorded") ||
+		!strings.Contains(r.out, "the likeliest cause is the abutments spreading apart") {
+		t.Fatalf("%+v", r)
+	}
+	// cracks found since are added to the ones recorded
+	more := run("cracks", "--crack", "7 m:soffit", path)
+	if !strings.Contains(more.out, "2 cracks found") {
+		t.Errorf("%+v", more)
+	}
+	rep := run("report", "--axle", "1t", path)
+	if !strings.Contains(rep.out, "inspected 2025-03-04 by A. Mason: 1 crack recorded\n") || !strings.Contains(rep.out, "the inspector notes: damp at the crown") {
+		t.Errorf("%s", rep.out)
+	}
+}

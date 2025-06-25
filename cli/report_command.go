@@ -171,6 +171,12 @@ func assess(b config.Bridge, load, step float64) (findings, error) {
 			f.want("%s of mortar lost needs repointing", units.Millimetres(b.MortarLoss))
 		}
 	}
+	if in := b.Inspection; in != nil {
+		f.say("%s", in.Summary())
+		if in.Notes != "" {
+			f.say("the inspector notes: %s", in.Notes)
+		}
+	}
 	for _, note := range b.Loads.Warnings() {
 		f.say("note: %s", note)
 		f.notes = append(f.notes, note)

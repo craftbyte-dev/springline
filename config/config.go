@@ -35,6 +35,8 @@ type File struct {
 	Mexe     *Mexe     `json:"mexe"`
 	Abutment *Abutment `json:"abutment"`
 	Vehicles []Vehicle `json:"vehicles"`
+	// Inspection is what was found on the last visit.
+	Inspection *Inspection `json:"inspection"`
 }
 
 // Arch is the shape of the intrados.
@@ -103,6 +105,8 @@ type Bridge struct {
 	Abutment *abutment.Abutment
 	// Vehicles are the ones the file adds to those every bridge knows.
 	Vehicles []vehicles.Vehicle
+	// Inspection is nil when the file records none.
+	Inspection *Inspected
 }
 
 // barrel factors by masonry and fill factors by fill, as the method's tables give them
@@ -307,6 +311,11 @@ func (f File) Build() (Bridge, error) {
 	}
 	if b.Vehicles, err = f.vehicles(); err != nil {
 		return Bridge{}, err
+	}
+	if f.Inspection != nil {
+		if b.Inspection, err = f.Inspection.read(b.Shape.Span); err != nil {
+			return Bridge{}, err
+		}
 	}
 	return b, nil
 }
