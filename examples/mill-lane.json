@@ -1,0 +1,9 @@
+{
+  "name": "Mill Lane Bridge",
+  "arch": {"shape": "segmental", "span": "8 m", "rise": "2 m"},
+  "ring": {"thickness": "450 mm", "width": "6 m", "masonry": "sandstone"},
+  "fill": {"depth": "500 mm", "material": "granular", "surfacing": "100 mm", "road": "asphalt"},
+  "analysis": {"voussoirs": 24},
+  "mexe": {"condition": 0.9, "joints": {"width": "10 mm", "pointing": "5 mm", "mortar": "fair"}},
+  "abutment": {"height": "2.5 m", "base": "3 m", "top": "2 m", "friction": 0.75, "bearing": "400 kPa"}
+}

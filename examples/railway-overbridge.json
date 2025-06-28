@@ -1,0 +1,7 @@
+{
+  "name": "Station Road Overbridge",
+  "arch": {"shape": "segmental", "span": "10 m", "rise": "2.5 m", "skew": "20 deg"},
+  "ring": {"thickness": "560 mm", "width": "7.5 m", "masonry": "engineering brick"},
+  "fill": {"depth": "900 mm", "material": "granular", "surfacing": "200 mm", "road": "asphalt", "backing": "1.2 m"},
+  "analysis": {"voussoirs": 30}
+}

@@ -1,0 +1,17 @@
+{
+  "name": "Lock 14 Accommodation Bridge",
+  "arch": {"shape": "segmental", "span": "6.2 m", "rise": "1.6 m"},
+  "ring": {"thickness": "330 mm", "width": "4.2 m", "masonry": "common brick", "mortarLoss": "25 mm"},
+  "fill": {"depth": "350 mm", "material": "clay", "surfacing": "75 mm", "road": "gravel"},
+  "analysis": {"voussoirs": 24},
+  "mexe": {"condition": 0.8, "joints": {"width": "12 mm", "pointing": "20 mm", "mortar": "poor"}},
+  "vehicles": [
+    {"name": "tractor and trailer", "axles": ["3 t", "6 t", "8 t"], "gaps": ["2.6 m", "4.1 m"]}
+  ],
+  "inspection": {
+    "date": "2025-02-18",
+    "by": "district bridge inspector",
+    "cracks": ["3.1 m:soffit", "0.4 m:back"],
+    "notes": "longitudinal crack along the crown soffit, damp patches at both haunches"
+  }
+}

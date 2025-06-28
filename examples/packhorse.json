@@ -1,0 +1,7 @@
+{
+  "name": "Packhorse Bridge",
+  "arch": {"shape": "pointed", "span": "5.5 m", "radius": "4.5 m"},
+  "ring": {"thickness": "380 mm", "width": "1.8 m", "masonry": "rubble"},
+  "fill": {"depth": "250 mm", "material": "rubble", "surfacing": "100 mm", "road": "setts"},
+  "analysis": {"voussoirs": 20, "effectiveWidth": "1.8 m"}
+}
