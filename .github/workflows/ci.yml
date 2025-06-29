@@ -1,0 +1,143 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: gofmt, vet and staticcheck
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.5"
+          cache: false
+      - name: gofmt
+        run: |
+          out=$(gofmt -l .)
+          if [ -n "$out" ]; then echo "not formatted:"; echo "$out"; exit 1; fi
+      - name: vet
+        run: go vet ./...
+      - name: vet for windows and macos
+        run: |
+          GOOS=windows go vet ./...
+          GOOS=darwin go vet ./...
+      - name: staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@2024.1.1 ./...
+
+  test:
+    name: tests on ${{ matrix.os }} go ${{ matrix.go }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022, macos-latest]
+        go: ["1.23.5"]
+        include:
+          - os: ubuntu-24.04
+            go: "1.24.0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - name: build
+        run: go build ./...
+      - name: test
+        run: go test -count=1 -shuffle=on ./...
+
+  coverage:
+    name: coverage
+    runs-on: ubuntu-24.04
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.5"
+          cache: false
+      - name: test with coverage across every package
+        run: go test -count=1 -race -coverpkg=./... -coverprofile=coverage.out ./...
+      - name: at least 90 percent
+        run: |
+          total=$(go tool cover -func=coverage.out | awk '/^total:/ {sub("%", "", $3); print $3}')
+          echo "total coverage $total%"
+          awk -v t="$total" 'BEGIN { exit !(t >= 90) }'
+
+  fuzz:
+    name: fuzz the readers
+    runs-on: ubuntu-24.04
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.5"
+          cache: false
+      - name: quantities
+        run: go test ./tests/units -run '^$' -fuzz '^FuzzParse$' -fuzztime 30s
+      - name: bridge files
+        run: go test ./tests/config -run '^$' -fuzz '^FuzzParse$' -fuzztime 40s
+      - name: lines of thrust
+        run: go test ./tests/thrust -run '^$' -fuzz '^FuzzThrough$' -fuzztime 30s
+      - name: cracks
+        run: go test ./tests/survey -run '^$' -fuzz '^FuzzParseCrack$' -fuzztime 20s
+
+  examples:
+    name: examples through the command line
+    runs-on: ubuntu-24.04
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.23.5"
+          cache: false
+      - name: build
+        run: go build -o springline ./cmd/springline
+      - name: read every example
+        run: ./springline check examples/*.json
+      - name: reports
+        # 0 is a bridge in order, 3 one found wanting; anything else is a failure
+        run: |
+          expect() {
+            want=$1; shift
+            set +e; "$@"; got=$?; set -e
+            if [ "$got" -ne "$want" ]; then echo "exit $got from $*, wanted $want"; exit 1; fi
+          }
+          expect 0 ./springline report examples/mill-lane.json
+          expect 0 ./springline report --markdown examples/railway-overbridge.json
+          expect 3 ./springline report --json examples/canal-bridge.json
+          expect 3 ./springline report examples/packhorse.json
+          expect 3 ./springline stock examples/*.json
+      - name: the canal bridge
+        run: |
+          ./springline rate examples/canal-bridge.json || [ $? -eq 3 ]
+          ./springline collapse --vehicle "tractor and trailer" examples/canal-bridge.json || [ $? -eq 3 ]
+          ./springline cracks examples/canal-bridge.json
+          ./springline strengthen --saddle 200mm examples/canal-bridge.json || [ $? -eq 3 ]
+          ./springline bricks examples/canal-bridge.json || [ $? -eq 3 ]
+      - name: drawings and setting out
+        run: |
+          ./springline draw --collapse --out mill.svg examples/mill-lane.json
+          ./springline dxf --collapse --out mill.dxf examples/mill-lane.json
+          ./springline templates examples/mill-lane.json > /dev/null
+          ./springline setout examples/railway-overbridge.json > /dev/null
+          ./springline waterway --springing 1.5m --flood 2.5m examples/mill-lane.json
+          ./springline influence --csv examples/mill-lane.json > influence.csv
+      - name: a new bridge file reads back
+        run: |
+          ./springline new --span 9m --rise 2.2m --name "Test Bridge" --out test.json
+          ./springline report test.json || [ $? -eq 3 ]
+          ./springline completion bash > springline.bash && bash -n springline.bash
