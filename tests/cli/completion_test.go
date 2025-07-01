@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -31,6 +32,10 @@ func TestBashCompletion(t *testing.T) {
 		t.Errorf("%d words offered: %s", n, first)
 	}
 	// and the script is good bash where there is a bash to ask
+	// on Windows the bash found first may be the launcher for a Linux that is not there
+	if runtime.GOOS == "windows" {
+		t.Skip("bash on Windows may not be a real bash")
+	}
 	bash, err := exec.LookPath("bash")
 	if err != nil {
 		t.Skip("no bash")

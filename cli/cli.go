@@ -94,7 +94,7 @@ func overview() string {
 	}
 	sort.Strings(names)
 	for _, n := range names {
-		fmt.Fprintf(&b, "  %-10s %s\n", n, commands[n].summary)
+		fmt.Fprintf(&b, "  %-12s %s\n", n, commands[n].summary)
 	}
 	b.WriteString("\nspringline help <command> shows a command's options; springline help files the bridge file.\n")
 	return b.String()
