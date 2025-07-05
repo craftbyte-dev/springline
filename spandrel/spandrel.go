@@ -96,3 +96,43 @@ func Worst(ss []Section) Section {
 	}
 	return worst
 }
+
+// Needed is the thinnest wall that has the margins wanted against overturning and
+// sliding where it stands `height` high. The push of the fill does not hang on the
+// wall's thickness, but its weight does: the margin against overturning grows with the
+// square of the thickness, the weight's arm growing with it, and that against sliding
+// grows in step with it.
+func (w Wall) Needed(height, overturning, sliding float64) (float64, error) {
+	if !(overturning > 0) || !(sliding > 0) {
+		return 0, fmt.Errorf("%w: margins of %g and %g", ErrSpandrel, overturning, sliding)
+	}
+	trial := w
+	if !(trial.Thickness > 0) {
+		trial.Thickness = 1
+	}
+	s, err := trial.Check(0, height)
+	if err != nil {
+		return 0, err
+	}
+	if s.Push == 0 {
+		return 0, nil
+	}
+	turn := math.Sqrt(2 * overturning * s.Push * s.Lever / (w.UnitWeight * height))
+	slide := sliding * s.Push / (w.Base * w.UnitWeight * height)
+	return math.Max(turn, slide), nil
+}
+
+// NeededAlong is the thinnest wall that has the margins wanted at every height given,
+// and the height that governs.
+func (w Wall) NeededAlong(heights []float64, overturning, sliding float64) (thickness, at float64, err error) {
+	for _, h := range heights {
+		t, err := w.Needed(h, overturning, sliding)
+		if err != nil {
+			return 0, 0, err
+		}
+		if t > thickness {
+			thickness, at = t, h
+		}
+	}
+	return thickness, at, nil
+}

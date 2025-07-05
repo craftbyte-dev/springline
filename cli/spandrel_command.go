@@ -6,6 +6,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/craftbyte-dev/springline/config"
+	"github.com/craftbyte-dev/springline/design"
 	"github.com/craftbyte-dev/springline/spandrel"
 	"github.com/craftbyte-dev/springline/units"
 )
@@ -13,7 +14,7 @@ import (
 func init() {
 	register("spandrel", command{
 		summary: "the spandrel walls against overturning and sliding under the fill's push",
-		usage:   "springline spandrel [--thickness 600 mm] [--surcharge 10 kPa] [--wanted 2] <bridge.json>",
+		usage:   "springline spandrel [--thickness 600 mm] [--surcharge 10 kPa] [--wanted 2] [--sliding 1.5] [--csv] <bridge.json>",
 		run:     spandrelCommand,
 	})
 }
@@ -23,6 +24,7 @@ func spandrelCommand(e env, args []string) error {
 	thick := fs.String("thickness", "600 mm", "thickness of the spandrel walls")
 	surcharge := fs.String("surcharge", "10 kPa", "pressure of traffic on the road")
 	wanted := fs.Float64("wanted", 2, "the margin wanted against overturning")
+	slidingWanted := fs.Float64("sliding", 1.5, "the margin wanted against sliding")
 	asCSV := fs.Bool("csv", false, "write the sections as CSV")
 	path, err := parse(fs, args)
 	if err != nil {
@@ -73,6 +75,15 @@ func spandrelCommand(e env, args []string) error {
 	if err := w.Flush(); err != nil {
 		return err
 	}
+	if !(*wanted > 0) || !(*slidingWanted > 0) {
+		return usagef("--wanted and --sliding are margins above nought")
+	}
+	need, governs, err := wall.NeededAlong(depths, *wanted, *slidingWanted)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(e.stdout, "for %.2f against overturning and %.2f against sliding the walls want %s, built %s, where they stand %s high\n",
+		*wanted, *slidingWanted, units.Millimetres(need), units.Millimetres(design.RoundUp(need, 0.025)), units.Metres(governs))
 	worst := spandrel.Worst(ss)
 	if worst.Overturning < *wanted {
 		fmt.Fprintf(e.stdout, "the wall %s high at %s has only %.2f against overturning\n", units.Metres(worst.Height), units.Metres(worst.X), worst.Overturning)

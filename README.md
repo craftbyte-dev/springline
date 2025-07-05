@@ -63,10 +63,11 @@ nothing found wanting
 | `collapse`, `influence` | the load that fails the ring by four hinges, and the factor at every place on the span |
 | `rate`, `compare`, `mexe` | which lorries may cross, and the MEXE method beside the mechanism |
 | `design`, `sensitivity`, `strengthen` | the thinnest ring for a load, which inputs matter, a concrete saddle |
-| `abutment`, `pier`, `spandrel` | what holds the ring up |
+| `abutment`, `pier`, `spandrel` | what holds the ring up, and how thick the spandrel walls need to be |
 | `cracks` | which cause best explains the cracks found on an inspection |
 | `waterway` | the river area under the arch at a flood, and the air left |
 | `setout`, `templates`, `bricks`, `centering` | building it: heights, voussoir templates, brick rings, the centering |
+| `skew` | the courses of a skew arch by the helicoidal method |
 | `draw`, `dxf` | the elevation as SVG or DXF, with the line of thrust or the mechanism |
 | `stock`, `check` | many bridge files at once |
 | `new`, `completion` | a starting bridge file, and shell completion |
