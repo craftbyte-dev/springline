@@ -89,8 +89,10 @@ func Collapse(joints []thrust.Joint, dead, live []loads.Load) (Mechanism, error)
 							}
 							hs[k] = Hinge{Joint: j, Outer: outer, At: at}
 						}
+						// a load at the crown of a symmetrical ring fails it as readily by a
+						// mechanism as by its mirror image; the first found is kept
 						m, ok := try(hs, pd, pl)
-						if ok && m.Factor < best.Factor {
+						if ok && m.Factor < best.Factor*(1-tie) {
 							best = m
 						}
 					}
@@ -191,13 +193,19 @@ func Each(joints []thrust.Joint, dead []loads.Load, positions []float64, liveAt 
 	return results, nil
 }
 
+// tie is how close, as a part of the factor, two collapse factors are taken to be equal.
+// A symmetrical arch fails at the same factor under a load and its mirror image, and the
+// last bits of the two sums differ from one machine to another; without this the place
+// reported would hang on the floating point unit.
+const tie = 1e-7
+
 // Least is the position failing the ring at the least factor, the first of equal factors
 // winning, and false when there is none.
 func Least(ps []Position) (Position, bool) {
 	best := Position{Mechanism: Mechanism{Factor: math.Inf(1)}}
 	found := false
 	for _, p := range ps {
-		if p.OK && p.Mechanism.Factor < best.Mechanism.Factor {
+		if p.OK && p.Mechanism.Factor < best.Mechanism.Factor*(1-tie) {
 			best, found = p, true
 		}
 	}

@@ -162,15 +162,16 @@ func TestScanInParallelGivesTheSameAnswer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// try them one by one
+	// try them one by one, a load and its mirror image failing a symmetrical ring at
+	// the same factor to within rounding, so the first of them wins
 	best, where := math.Inf(1), math.NaN()
 	for _, x := range positions {
 		live, _ := s.liveAt(x)
-		if m, err := mechanism.Collapse(s.ring.Joints, s.dead, live); err == nil && m.Factor < best {
+		if m, err := mechanism.Collapse(s.ring.Joints, s.dead, live); err == nil && m.Factor < best*(1-1e-7) {
 			best, where = m.Factor, x
 		}
 	}
-	if worst.Factor != best || at != where {
+	if worst.Factor != best || at != where || at > 4 {
 		t.Errorf("in parallel %v at %v, in turn %v at %v", worst.Factor, at, best, where)
 	}
 }
@@ -195,5 +196,16 @@ func TestEachPositionInOrder(t *testing.T) {
 	}
 	if _, ok := mechanism.Least([]mechanism.Position{{X: 1}}); ok {
 		t.Error("a position where nothing fails")
+	}
+}
+
+func TestAMirrorImageTiesWithTheFirst(t *testing.T) {
+	s := bridge(t, 0.3)
+	// the same two places in either order give the one listed first
+	for _, positions := range [][]float64{{2, 6}, {6, 2}} {
+		_, at, err := mechanism.Scan(s.ring.Joints, s.dead, positions, s.liveAt)
+		if err != nil || at != positions[0] {
+			t.Errorf("%v: at %v, %v", positions, at, err)
+		}
 	}
 }

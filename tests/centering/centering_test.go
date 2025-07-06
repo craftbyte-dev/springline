@@ -32,7 +32,9 @@ func TestTheLowVoussoirsStandAlone(t *testing.T) {
 		if !testkit.Within(p.Slope, low, 1e-3) {
 			t.Errorf("voussoir %d bed at %v, want %v", i, p.Slope, low)
 		}
-		if (p.Slope <= 30) != (p.Load == 0) {
+		// the bed at 30 degrees is at the friction angle to within rounding, which differs
+		// from one machine to another; it carries nothing
+		if (p.Slope <= 30+1e-6) != (p.Load == 0) {
 			t.Errorf("voussoir %d at %v degrees carries %v", i, p.Slope, p.Load)
 		}
 	}

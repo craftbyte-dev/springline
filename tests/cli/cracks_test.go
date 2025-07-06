@@ -15,12 +15,13 @@ func TestCracks(t *testing.T) {
 		!strings.Contains(r.out, "1 cracks found, matched within 0.800 m") {
 		t.Fatalf("%+v", r)
 	}
-	// cracks near the quarter points on opposite faces are a load's hinges
-	traffic := run("cracks", "--crack", "2.7 m:back", "--crack", "6.2 m:soffit", "--crack", "8:back", path)
+	// cracks near the quarter points on opposite faces are a load's hinges; Mill Lane is
+	// symmetrical, and of a load and its mirror image the one from the left is reported
+	traffic := run("cracks", "--crack", "1.9 m:soffit", "--crack", "5.2 m:back", "--crack", "8.3:soffit", path)
 	if traffic.code != cli.OK || !strings.Contains(traffic.out, "the likeliest cause is an axle of 11.5 t failing the ring") {
 		t.Errorf("%+v", traffic)
 	}
-	odd := run("cracks", "--crack", "2:soffit", "--tolerance", "100 mm", path)
+	odd := run("cracks", "--crack", "3:soffit", "--tolerance", "100 mm", path)
 	if odd.code != cli.Findings || !strings.Contains(odd.out, "no cause here explains the cracks") {
 		t.Errorf("%+v", odd)
 	}

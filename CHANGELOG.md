@@ -1,5 +1,15 @@
 # Changes
 
+## 0.2.1
+
+Fixed:
+
+- On a symmetrical arch a load and its mirror image fail the ring at the same factor, and
+  which of them was reported hung on the last bits of a sum, so macOS and Linux named
+  different places and hinges. Factors within a part in ten million are now equal, and
+  the first wins.
+- A crack at the springing was written as -0.00 m.
+
 ## 0.2.0
 
 For inspections:

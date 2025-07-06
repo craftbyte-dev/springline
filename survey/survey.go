@@ -30,7 +30,11 @@ func (c Crack) String() string {
 	if c.Soffit {
 		face = "soffit"
 	}
-	return fmt.Sprintf("%.2f m in the %s", c.X, face)
+	x := c.X
+	if math.Abs(x) < 0.005 {
+		x = 0 // never -0.00
+	}
+	return fmt.Sprintf("%.2f m in the %s", x, face)
 }
 
 // ParseCrack reads a crack written as POSITION:FACE, the face soffit or back, such as
