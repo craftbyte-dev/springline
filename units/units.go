@@ -63,15 +63,35 @@ func Parse(text string, kind Kind) (float64, error) {
 	if t == "" {
 		return 0, fmt.Errorf("%w: an empty %s", ErrUnit, kind)
 	}
-	if kind == Length && strings.Contains(t, "ft") && strings.Contains(t, "in") {
-		i := strings.Index(t, "ft")
-		ft, err1 := Parse(t[:i+2], Length)
-		in, err2 := Parse(t[i+2:], Length)
-		if err1 != nil || err2 != nil {
-			return 0, fmt.Errorf("%w: %q is not a %s", ErrUnit, text, kind)
-		}
-		return ft + in, nil
+	if lower := strings.ToLower(t); kind == Length && strings.Contains(lower, "ft") && strings.Contains(lower, "in") {
+		return feetAndInches(lower, text)
 	}
+	return single(t, text, kind)
+}
+
+// feetAndInches reads a length written as 10ft 6in: feet and then inches, each a single
+// quantity read on its own, so neither half is taken for another pair of them. The
+// inches go the same way as the feet, so -10ft 6in is ten and a half feet back.
+func feetAndInches(t, text string) (float64, error) {
+	i := strings.Index(t, "ft")
+	head, tail := strings.TrimSpace(t[:i+2]), strings.TrimSpace(t[i+2:])
+	bad := fmt.Errorf("%w: %q is not a length in feet and inches", ErrUnit, text)
+	if !strings.HasSuffix(tail, "in") {
+		return 0, bad
+	}
+	ft, err1 := single(head, text, Length)
+	in, err2 := single(tail, text, Length)
+	if err1 != nil || err2 != nil || strings.HasPrefix(tail, "-") || strings.HasPrefix(tail, "+") {
+		return 0, bad
+	}
+	if math.Signbit(ft) {
+		return ft - in, nil
+	}
+	return ft + in, nil
+}
+
+// single reads one number and its unit.
+func single(t, text string, kind Kind) (float64, error) {
 	end := 0
 	for end < len(t) && (unicode.IsDigit(rune(t[end])) || strings.ContainsRune("+-.eE", rune(t[end]))) {
 		// an e only belongs to the number when a digit or sign follows it

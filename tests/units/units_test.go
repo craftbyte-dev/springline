@@ -104,3 +104,29 @@ func TestFormatting(t *testing.T) {
 		t.Error("angle conversions or kind names")
 	}
 }
+
+func TestFeetAndInches(t *testing.T) {
+	good := map[string]float64{
+		"10ft 6in":   3.2004,
+		"10 ft 6 in": 3.2004,
+		"10FT 6IN":   3.2004,
+		"0ft 9in":    0.2286,
+		"-10ft 6in":  -3.2004,
+		"1in":        0.0254,
+	}
+	for text, want := range good {
+		if got, err := units.Parse(text, units.Length); err != nil || math.Abs(got-want) > 1e-12 {
+			t.Errorf("Parse(%q) = %v, %v; want %v", text, got, err, want)
+		}
+	}
+	// the fuzzer found text whose part before "ft" holds "ft" and "in" again, which once
+	// sent the reader round in circles until the stack ran out
+	for _, text := range []string{"inft", "\xd9inftin\xb2", "inftinft", "6in 10ft", "10ft -6in", "10ft +6in", "2ft 1ft", "ftin", "10ft6in3in"} {
+		if _, err := units.Parse(text, units.Length); !errors.Is(err, units.ErrUnit) {
+			t.Errorf("Parse(%q) gave %v; want ErrUnit", text, err)
+		}
+	}
+	if _, err := units.Parse("10ft 6in", units.Force); !errors.Is(err, units.ErrUnit) {
+		t.Error("feet and inches are no force")
+	}
+}

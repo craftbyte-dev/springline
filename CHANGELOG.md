@@ -1,5 +1,13 @@
 # Changes
 
+## 0.2.2
+
+Fixed:
+
+- Text holding "ft" and "in" before its first "ft", such as `inft`, sent the length
+  reader round in circles until the stack ran out. Feet and inches are now read as feet
+  then inches, each half a single quantity, and capitals read as well.
+
 ## 0.2.1
 
 Fixed:
