@@ -68,7 +68,8 @@ jobs:
           go-version: "1.23.5"
           cache: false
       - name: test with coverage across every package
-        run: go test -count=1 -race -coverpkg=./... -coverprofile=coverage.out ./...
+        # the race detector runs the collapse scans many times slower than a plain test
+        run: go test -count=1 -race -timeout 30m -coverpkg=./... -coverprofile=coverage.out ./...
       - name: at least 90 percent
         run: |
           total=$(go tool cover -func=coverage.out | awk '/^total:/ {sub("%", "", $3); print $3}')

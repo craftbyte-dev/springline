@@ -2,6 +2,12 @@
 
 ## 0.2.2
 
+Faster:
+
+- The ways a ring can fold are worked out once for its joints, not again for every place
+  a load is rolled to, which nearly halves the time of a rating. The answers are the same to the
+  last digit.
+
 Fixed:
 
 - Text holding "ft" and "in" before its first "ft", such as `inft`, sent the length

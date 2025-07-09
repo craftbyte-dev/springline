@@ -209,3 +209,30 @@ func TestAMirrorImageTiesWithTheFirst(t *testing.T) {
 		}
 	}
 }
+
+func TestKinematicsWorkedOutOnce(t *testing.T) {
+	s := bridge(t, 0.3)
+	k, err := mechanism.Prepare(s.ring.Joints)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the same ways of folding answer for every load put on the ring
+	for _, x := range []float64{0.5, 2, 3.3, 4, 6.1} {
+		live, _ := s.liveAt(x)
+		once, err1 := k.Collapse(s.dead, live)
+		fresh, err2 := mechanism.Collapse(s.ring.Joints, s.dead, live)
+		if err1 != nil || err2 != nil || once.Factor != fresh.Factor || once.Hinges != fresh.Hinges || once.Rotations != fresh.Rotations {
+			t.Errorf("load at %v: %+v %v against %+v %v", x, once, err1, fresh, err2)
+		}
+	}
+	if _, err := mechanism.Prepare(s.ring.Joints[:3]); !errors.Is(err, mechanism.ErrMechanism) {
+		t.Error("a ring of three joints")
+	}
+	if _, err := k.Collapse(s.dead[1:], s.dead); !errors.Is(err, mechanism.ErrMechanism) {
+		t.Error("loads that do not match the joints")
+	}
+	none := make([]loads.Load, len(s.dead))
+	if _, err := k.Collapse(s.dead, none); !errors.Is(err, mechanism.ErrMechanism) {
+		t.Error("no live load")
+	}
+}

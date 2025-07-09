@@ -30,8 +30,8 @@ func TestRate(t *testing.T) {
 
 func TestRateQueues(t *testing.T) {
 	long := strings.Replace(strings.Replace(millLane, `"span": "8 m"`, `"span": "16 m"`, 1), `"rise": "2 m"`, `"rise": "4 m"`, 1)
-	one := run("rate", "--step", "1", bridgeFile(t, long))
-	queue := run("rate", "--step", "1", "--convoy", "3", "--gap", "1 m", bridgeFile(t, long))
+	one := run("rate", "--step", "2", bridgeFile(t, long))
+	queue := run("rate", "--step", "2", "--convoy", "3", "--gap", "1 m", bridgeFile(t, long))
 	if one.code == cli.Usage || queue.code == cli.Usage || one.out == queue.out {
 		t.Errorf("one %+v\nqueue %+v", one, queue)
 	}
@@ -44,15 +44,15 @@ func TestRateQueues(t *testing.T) {
 
 func TestDeadLoadFactor(t *testing.T) {
 	path := bridgeFile(t, millLane)
-	plain := run("collapse", "--axle", "11.5t", path)
-	heavier := run("collapse", "--axle", "11.5t", "--dead", "1.5", path)
+	plain := run("collapse", "--axle", "11.5t", "--step", "1", path)
+	heavier := run("collapse", "--axle", "11.5t", "--dead", "1.5", "--step", "1", path)
 	// more weight over Mill Lane steadies the ring, so it takes a bigger axle to fail it
 	if plain.code != cli.OK || heavier.code != cli.OK || !strings.Contains(heavier.out, "with the dead load multiplied by 1.50") ||
 		collapseFactor(t, heavier.out) <= collapseFactor(t, plain.out) {
 		t.Errorf("%s\n%s", plain.out, heavier.out)
 	}
 	// so the rating keeps the unfactored dead load and says nothing of the factor
-	rated, unfactored := run("rate", path), run("rate", "--dead", "1", path)
+	rated, unfactored := run("rate", "--step", "1", path), run("rate", "--step", "1", "--dead", "1", path)
 	if rated.out != unfactored.out || strings.Contains(rated.out, "factored by") {
 		t.Errorf("%s\n%s", rated.out, unfactored.out)
 	}
@@ -84,7 +84,7 @@ func TestVehiclesTheBridgeFileAdds(t *testing.T) {
 		t.Fatal("the fixture has changed")
 	}
 	path := bridgeFile(t, text)
-	c := run("collapse", "--vehicle", "Milk Tanker", path)
+	c := run("collapse", "--vehicle", "Milk Tanker", "--step", "1", path)
 	if c.code != cli.OK || !strings.Contains(c.out, "under a milk tanker of 26.5 t") {
 		t.Errorf("%+v", c)
 	}
