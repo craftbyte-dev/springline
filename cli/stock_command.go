@@ -13,7 +13,7 @@ import (
 func init() {
 	register("stock", command{
 		summary: "a line for each of many bridges, the weakest first, to see where to look",
-		usage:   "springline stock [--axle 11.5t] [--step 0.5] [--csv] <bridge.json> <bridge.json> ...",
+		usage:   "springline stock [--axle 11.5t | --vehicle NAME] [--step 0.5] [--csv] <bridge.json> <bridge.json> ...",
 		run:     stockCommand,
 	})
 }
@@ -48,6 +48,7 @@ func rank(rows []stockRow) {
 func stockCommand(e env, args []string) error {
 	fs := flags("stock")
 	axleText := fs.String("axle", "11.5t", "the axle to assess each bridge for")
+	vehicle := fs.String("vehicle", "", "a vehicle to assess each bridge for instead, known to every bridge")
 	step := fs.Float64("step", 0.5, "move the axle this many metres at a time")
 	asCSV := fs.Bool("csv", false, "write CSV")
 	files, err := manyFiles(fs, args)
@@ -57,9 +58,13 @@ func stockCommand(e env, args []string) error {
 	if len(files) == 0 {
 		return usagef("give the bridge files to sum up")
 	}
-	load, err := units.Parse(*axleText, units.Force)
-	if err != nil || !(load > 0) {
+	if load, err := units.Parse(*axleText, units.Force); err != nil || !(load > 0) {
 		return usagef("--axle expects a load such as 11.5t, not %q", *axleText)
+	}
+	// a vehicle one bridge file adds is no use for the rest, so only the known ones
+	v, err := vehicleOption(config.Bridge{}, *axleText, *vehicle)
+	if err != nil {
+		return err
 	}
 	if !(*step > 0) {
 		return usagef("--step must be above nought")
@@ -70,7 +75,7 @@ func stockCommand(e env, args []string) error {
 		if rows[i].b, rows[i].err = config.Read(path); rows[i].err != nil {
 			continue
 		}
-		rows[i].f, rows[i].err = assess(rows[i].b, load, *step)
+		rows[i].f, rows[i].err = assess(rows[i].b, v, *step)
 	}
 	rank(rows)
 	num := func(v float64, format string) string {
@@ -101,7 +106,11 @@ func stockCommand(e env, args []string) error {
 			return err
 		}
 	} else {
-		fmt.Fprintf(e.stdout, "%d bridges for a %s axle, the weakest first\n", len(rows), units.Tonnes(load))
+		what := "a " + units.Tonnes(v.Weight()) + " axle"
+		if len(v.Axles) > 1 {
+			what = "the " + v.Name
+		}
+		fmt.Fprintf(e.stdout, "%d bridges for %s, the weakest first\n", len(rows), what)
 		w := tabwriter.NewWriter(e.stdout, 0, 0, 2, ' ', 0)
 		for _, row := range table {
 			for _, c := range row {

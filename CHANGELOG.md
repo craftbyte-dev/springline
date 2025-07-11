@@ -2,6 +2,11 @@
 
 ## 0.2.2
 
+Added:
+
+- `report` and `stock` take `--vehicle` as well as `--axle`. MEXE is held against the
+  vehicle's heaviest axle, the collapse against the whole vehicle rolled across.
+
 Faster:
 
 - The ways a ring can fold are worked out once for its joints, not again for every place

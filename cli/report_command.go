@@ -15,7 +15,7 @@ import (
 func init() {
 	register("report", command{
 		summary: "every check at once: shape, thrust, MEXE, collapse and abutments",
-		usage:   "springline report [--axle 11.5t] [--step 0.5] [--markdown | --json] <bridge.json>",
+		usage:   "springline report [--axle 11.5t | --vehicle NAME] [--step 0.5] [--markdown | --json] <bridge.json>",
 		run:     reportCommand,
 	})
 }
@@ -23,16 +23,13 @@ func init() {
 func reportCommand(e env, args []string) error {
 	fs := flags("report")
 	axle := fs.String("axle", "11.5t", "the axle the bridge must carry")
+	vehicle := fs.String("vehicle", "", "a vehicle the bridge must carry instead of one axle")
 	step := fs.Float64("step", 0.5, "move the axle this many metres at a time")
 	markdown := fs.Bool("markdown", false, "write the report as Markdown")
 	asJSON := fs.Bool("json", false, "write the report as JSON")
 	path, err := parse(fs, args)
 	if err != nil {
 		return err
-	}
-	load, err := units.Parse(*axle, units.Force)
-	if err != nil {
-		return usagef("--axle: %v", err)
 	}
 	if !(*step > 0) {
 		return usagef("--step must be above nought")
@@ -44,13 +41,17 @@ func reportCommand(e env, args []string) error {
 	if err != nil {
 		return err
 	}
-	rep, err := assess(b, load, *step)
+	v, err := vehicleOption(b, *axle, *vehicle)
+	if err != nil {
+		return err
+	}
+	rep, err := assess(b, v, *step)
 	if err != nil {
 		return err
 	}
 	switch {
 	case *asJSON:
-		if err := writeJSON(e, rep.json(b, load)); err != nil {
+		if err := writeJSON(e, rep.json(b, v)); err != nil {
 			return err
 		}
 	case *markdown:
@@ -81,6 +82,8 @@ type reportJSON struct {
 	Span      float64  `json:"span"`
 	Rise      float64  `json:"rise"`
 	Ring      float64  `json:"ring"`
+	Vehicle   string   `json:"vehicle"`
+	Weight    float64  `json:"vehicleTonnes"`
 	Axle      float64  `json:"axleTonnes"`
 	Geometric *float64 `json:"geometricFactor"`
 	Mexe      *float64 `json:"mexeTonnes"`
@@ -95,10 +98,10 @@ type reportJSON struct {
 	Wanting []string `json:"foundWanting"`
 }
 
-func (f findings) json(b config.Bridge, load float64) reportJSON {
+func (f findings) json(b config.Bridge, v vehicles.Vehicle) reportJSON {
 	out := reportJSON{
 		Name: b.Name, Shape: b.Shape.Kind, Span: b.Shape.Span, Rise: b.Shape.Rise, Ring: b.Loads.Ring.Thickness,
-		Axle: load / units.Gravity, Geometric: finite(f.geometric), Mexe: finite(f.mexe), Collapse: finite(f.collapse),
+		Vehicle: v.Name, Weight: v.Weight() / units.Gravity, Axle: v.Heaviest() / units.Gravity, Geometric: finite(f.geometric), Mexe: finite(f.mexe), Collapse: finite(f.collapse),
 		At: finite(f.at), Required: finite(f.need), Notes: f.notes, Wanting: f.wanting,
 	}
 	if !math.IsNaN(f.overturning) {
@@ -155,8 +158,10 @@ func (f findings) markdown() string {
 	return b.String()
 }
 
-// assess runs every check on the bridge for the given axle.
-func assess(b config.Bridge, load, step float64) (findings, error) {
+// assess runs every check on the bridge for the given vehicle, one axle or many. MEXE
+// rates the bridge by its axle load, so the vehicle's heaviest axle is held against it.
+func assess(b config.Bridge, v vehicles.Vehicle, step float64) (findings, error) {
+	load := v.Heaviest()
 	nan := math.NaN()
 	f := findings{title: b.Name, geometric: nan, mexe: nan, collapse: nan, at: nan, need: nan, overturning: nan, sliding: nan}
 	s, r := b.Shape, b.Loads.Ring
@@ -208,13 +213,17 @@ func assess(b config.Bridge, load, step float64) (findings, error) {
 	} else {
 		f.say("MEXE: %v", err)
 	}
-	mech, at, err := collapseOf(b, vehicles.Single(load), step)
+	mech, at, err := collapseOf(b, v, step)
 	if err != nil {
 		return f, err
 	}
 	need, _ := rating.Default.Required()
 	f.collapse, f.at, f.need = mech.Factor, at, need
-	f.say("collapse: a %s axle fails the ring %.2f times over, at %s", units.Tonnes(load), mech.Factor, units.Metres(at))
+	if len(v.Axles) == 1 {
+		f.say("collapse: a %s axle fails the ring %.2f times over, at %s", units.Tonnes(load), mech.Factor, units.Metres(at))
+	} else {
+		f.say("collapse: the %s of %s fails the ring %.2f times over, its front axle at %s", v.Name, units.Tonnes(v.Weight()), mech.Factor, units.Metres(at))
+	}
 	if mech.Factor < need {
 		f.want("a collapse factor of %.2f is below the %.2f wanted", mech.Factor, need)
 	}

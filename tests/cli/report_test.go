@@ -107,3 +107,30 @@ func TestReportAsJSON(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+func TestReportForAVehicle(t *testing.T) {
+	path := bridgeFile(t, millLane)
+	r := run("report", "--vehicle", "32t lorry", "--step", "1", path)
+	if r.code != cli.OK && r.code != cli.Findings {
+		t.Fatalf("%+v", r)
+	}
+	if !strings.Contains(r.out, "collapse: the 32t lorry of 32.0 t fails the ring ") || !strings.Contains(r.out, "its front axle at") {
+		t.Errorf("%s", r.out)
+	}
+	// MEXE is held against the lorry's heaviest axle, 9.5 t, not its whole weight
+	if strings.Contains(r.out, "MEXE allows") {
+		t.Errorf("Mill Lane takes a 9.5 t axle by MEXE: %s", r.out)
+	}
+	j := run("report", "--json", "--vehicle", "32t lorry", "--step", "1", path)
+	var got struct {
+		Vehicle string  `json:"vehicle"`
+		Weight  float64 `json:"vehicleTonnes"`
+		Axle    float64 `json:"axleTonnes"`
+	}
+	if err := json.Unmarshal([]byte(j.out), &got); err != nil || got.Vehicle != "32t lorry" || math.Abs(got.Weight-32) > 1e-9 || math.Abs(got.Axle-9.5) > 1e-9 {
+		t.Errorf("%+v %v", got, err)
+	}
+	if r := run("report", "--vehicle", "pram", path); r.code != cli.Usage {
+		t.Errorf("%+v", r)
+	}
+}

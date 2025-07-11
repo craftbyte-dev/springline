@@ -73,6 +73,16 @@ func (v Vehicle) Weight() float64 {
 	return s
 }
 
+// Heaviest is the load on the vehicle's heaviest axle, kN: what a method that rates a
+// bridge by its axle load, as MEXE does, must allow.
+func (v Vehicle) Heaviest() float64 {
+	most := 0.0
+	for _, a := range v.Axles {
+		most = math.Max(most, a)
+	}
+	return most
+}
+
 // Length is the distance from the front axle to the back one.
 func (v Vehicle) Length() float64 { return v.Behind[len(v.Behind)-1] }
 

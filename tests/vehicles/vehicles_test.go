@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/craftbyte-dev/springline/tests/testkit"
 	"github.com/craftbyte-dev/springline/units"
 	"github.com/craftbyte-dev/springline/vehicles"
 )
@@ -124,5 +125,15 @@ func TestFindingAVehicleTheBridgeAdds(t *testing.T) {
 	names := vehicles.NamesWith(extra)
 	if len(names) != len(vehicles.Names())+1 || names[0] != "18t lorry" || names[len(names)-1] != "axle" {
 		t.Errorf("%v", names)
+	}
+}
+
+func TestHeaviestAxle(t *testing.T) {
+	artic, _ := vehicles.Lookup("44t artic")
+	if !testkit.Within(artic.Heaviest(), 11.5*units.Gravity, 1e-9) {
+		t.Errorf("%v", artic.Heaviest())
+	}
+	if one := vehicles.Single(80); one.Heaviest() != 80 || one.Heaviest() != one.Weight() {
+		t.Error("one axle is its own heaviest")
 	}
 }

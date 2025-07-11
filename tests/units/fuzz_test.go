@@ -11,7 +11,9 @@ import (
 // FuzzParse checks that any text either reads as a finite quantity or is refused with
 // ErrUnit, and that a length read back from its own writing is the same to the mm.
 func FuzzParse(f *testing.F) {
-	for _, s := range []string{"450 mm", "6.2", "10ft 6in", "11.5 t", "-0.3 m", "1e3", "", "ft", "3 furlongs", "2e", "1e400"} {
+	// the last of these, found by the fuzzer, once overflowed the stack reading feet and
+	// inches; it is kept here rather than in a corpus file
+	for _, s := range []string{"450 mm", "6.2", "10ft 6in", "11.5 t", "-0.3 m", "1e3", "", "ft", "3 furlongs", "2e", "1e400", "\xd9inftin\xb2"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, text string) {

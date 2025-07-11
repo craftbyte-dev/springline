@@ -38,3 +38,14 @@ func TestStock(t *testing.T) {
 		}
 	}
 }
+
+func TestStockForAVehicle(t *testing.T) {
+	mill := bridgeFile(t, millLane)
+	r := run("stock", "--vehicle", "18t lorry", "--step", "1", mill)
+	if r.code != cli.OK || !strings.HasPrefix(r.out, "1 bridges for the 18t lorry, the weakest first\n") {
+		t.Errorf("%+v", r)
+	}
+	if r := run("stock", "--vehicle", "milk tanker", mill); r.code != cli.Usage {
+		t.Errorf("a vehicle only one bridge file could add: %+v", r)
+	}
+}
